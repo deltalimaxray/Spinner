@@ -257,38 +257,23 @@
       if (audioCtx.state === "suspended") audioCtx.resume();
 
       const now = audioCtx.currentTime;
-      const carrier = audioCtx.createOscillator();
-      const mod = audioCtx.createOscillator();
-      const modGain = audioCtx.createGain();
-      const mainGain = audioCtx.createGain();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
 
-      // Base pitch follows the sin phase and slows down as the spin settles
-      const baseFreq = 320 + Math.abs(sinVal) * 580 + (1 - progress) * 260;
-      const endFreq = baseFreq * (sinVal >= 0 ? 1.32 : 0.74);
+      osc.type = "triangle";
+      const pitch = 940 + Math.abs(sinVal) * 180;
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.028);
 
-      carrier.type = "sine";
-      carrier.frequency.setValueAtTime(baseFreq, now);
-      carrier.frequency.exponentialRampToValueAtTime(Math.max(120, endFreq), now + 0.055);
+      gain.gain.setValueAtTime(Math.max(0.02, 0.09 * (1 - progress * 0.65)), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
 
-      mod.type = "triangle";
-      mod.frequency.setValueAtTime(85 + (1 - progress) * 140, now);
-      modGain.gain.setValueAtTime(90 * (1 - progress * 0.6), now);
-      modGain.gain.exponentialRampToValueAtTime(5, now + 0.055);
-
-      mainGain.gain.setValueAtTime(Math.max(0.015, 0.075 * (1 - progress * 0.7)), now);
-      mainGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
-
-      mod.connect(modGain);
-      modGain.connect(carrier.frequency);
-      carrier.connect(mainGain);
-      mainGain.connect(audioCtx.destination);
-
-      mod.start(now);
-      carrier.start(now);
-      mod.stop(now + 0.065);
-      carrier.stop(now + 0.065);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.035);
     }
-
+        
     function secureRandomIndex(max) {
       const arr = new Uint32Array(1);
       window.crypto.getRandomValues(arr);
