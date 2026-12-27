@@ -190,7 +190,7 @@
     <div class="card">
       <div class="header-row">
         <div class="title-main">3D Tilted Index Ring (36-Slot Orbital Selector)</div>
-        <span class="badge" id="statusBadge">IDLE • SLOT 00</span>
+        <span class="badge" id="statusBadge">0</span>
       </div>
 
       <div class="stage-wrap" id="stageWrap">
@@ -218,12 +218,14 @@
     const statusBadge = document.getElementById("statusBadge");
     const historyList = document.getElementById("historyList");
 
-    // Fixed 36-slot index sequence (00 to 35)
-    const SLOTS = Array.from({ length: 36 }, (_, i) => i);
+    // Fixed sequence including "0", "00", "000", and "1" through "36" (39 total slots)
+    const SLOTS = new Array("0", "00", "000").concat(
+      Array.from({ length: 36 }, (_, i) => String(i + 1).padStart(2, "0"))
+    );
     const SLOT_COUNT = SLOTS.length;
     const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
 
-    // 3D perspective camera parameters (tilted ring view like Slate 3D)
+    // 3D perspective camera parameters
     let tiltX = 1.02;
     let rotY = 0;
     let ballAngle = 0;
@@ -231,7 +233,7 @@
 
     let isSpinning = false;
     let spinStartTime = 0;
-    let spinDuration = 3400;
+    let spinDuration = 13600;
     let startRingAngle = 0;
     let targetRingAngle = 0;
     let startBallAngle = 0;
@@ -247,7 +249,6 @@
     }
 
     function project3D(x, y, z) {
-      // Rotate around X (tilt) and Y (yaw)
       const cosX = Math.cos(tiltX);
       const sinX = Math.sin(tiltX);
       const y1 = y * cosX - z * sinX;
@@ -272,19 +273,19 @@
       if (isSpinning) return;
       isSpinning = true;
       spinStartTime = performance.now();
-      spinDuration = 3200 + secureRandomIndex(800);
+      // 4x longer spin duration (12.8s to 16.0s)
+      spinDuration = 12800 + secureRandomIndex(3200);
 
       targetSlotIndex = secureRandomIndex(SLOT_COUNT);
-      statusBadge.textContent = "SPINNING...";
+      statusBadge.textContent = "...";
 
-      // Ring rotates forward while the white marker orbits counter-directionally and settles into the target slot
       startRingAngle = startRingAngle % (Math.PI * 2);
-      const ringTurns = 3 * Math.PI * 2;
+      const ringTurns = 10 * Math.PI * 2;
       targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(12) * STEP_ANGLE;
 
       const finalSlotWorldAngle = targetRingAngle + targetSlotIndex * STEP_ANGLE;
       startBallAngle = ballAngle % (Math.PI * 2);
-      const ballTurns = -5 * Math.PI * 2;
+      const ballTurns = -16 * Math.PI * 2;
       const delta = ((finalSlotWorldAngle - startBallAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       targetBallAngle = startBallAngle + ballTurns + delta;
     }
@@ -305,18 +306,16 @@
 
         currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
         ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
-
-        // Subtle outer-to-inner radial settle for the rolling marker
         ballRadius = 212 - 28 * Math.pow(eased, 1.6);
 
         if (t >= 1) {
           isSpinning = false;
           startRingAngle = currentRingAngle;
-          const label = String(SLOTS[targetSlotIndex]).padStart(2, "0");
-          statusBadge.textContent = "LANDED • SLOT " + label;
+          const label = SLOTS[targetSlotIndex];
+          statusBadge.textContent = label;
 
-          landedHistory.unshift("SLOT " + label);
-          if (landedHistory.length > 10) landedHistory.pop();
+          landedHistory.unshift(label);
+          if (landedHistory.length > 14) landedHistory.pop();
           historyList.textContent = landedHistory.join("  •  ");
         }
       } else {
@@ -337,89 +336,98 @@
         const a = (i / 72) * Math.PI * 2;
         const p = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
         if (i === 0) ctx.moveTo(p.sx, p.sy);
-else ctx.lineTo(p.sx, p.sy);
-}
-ctx.stroke();
-// Build depth-sorted slot nodes so back nodes draw behind front nodes
-const drawables = new Array();
-for (let i = 0; i < SLOT_COUNT; i++) {
-const a = currentRingAngle + i * STEP_ANGLE;
-const pMid = project3D(Math.cos(a) * 192, 0, Math.sin(a) * 192);
-const pIn = project3D(Math.cos(a) * innerR, 0, Math.sin(a) * innerR);
-const pOut = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
-drawables.push({
-type: "slot",
-idx: i,
-z: pMid.z,
-pMid: pMid,
-pIn: pIn,
-pOut: pOut
-});
-}
-// Add rolling white pinpoint marker
-const pBall = project3D(Math.cos(ballAngle) * ballRadius, -5, Math.sin(ballAngle) * ballRadius);
-drawables.push({
-type: "ball",
-z: pBall.z - 2,
-p: pBall
-});
-drawables.sort((a, b) => b.z - a.z);
-for (let i = 0; i < drawables.length; i++) {
-const item = drawables[i];
-if (item.type === "slot") {
-const isEven = item.idx % 2 === 0;
-const isTarget = !isSpinning && item.idx === targetSlotIndex;
-ctx.strokeStyle = isTarget ? "#ff7b29" : "#2a3136";
-ctx.lineWidth = isTarget ? 2 : 1;
-ctx.beginPath();
-ctx.moveTo(item.pIn.sx, item.pIn.sy);
-ctx.lineTo(item.pOut.sx, item.pOut.sy);
-ctx.stroke();
-ctx.fillStyle = isTarget ? "#ff7b29" : (isEven ? "#38bdf8" : "#93a0a8");
-ctx.font = "bold " + Math.max(9, Math.round(11 * item.pMid.scale)) + "px monospace";
-ctx.textAlign = "center";
-ctx.textBaseline = "middle";
-ctx.fillText(String(SLOTS[item.idx]).padStart(2, "0"), item.pMid.sx, item.pMid.sy);
-} else {
-// Sharp pinpoint white light marker with subtle blink pulse
-const blink = 0.75 + 0.25 * Math.sin(now * 0.018);
-ctx.save();
-ctx.globalAlpha = blink;
-ctx.fillStyle = "#ffffff";
-ctx.shadowBlur = 12;
-ctx.shadowColor = "#ffffff";
-ctx.beginPath();
-ctx.arc(item.p.sx, item.p.sy, Math.max(4, 6.2 * item.p.scale), 0, Math.PI * 2);
-ctx.fill();
-ctx.restore();
-}
-}
-}
-// Drag canvas to adjust 3D tilt angle
-let dragging = false;
-let dragStartX = 0;
-let dragStartY = 0;
-canvas.addEventListener("mousedown", (e) => {
-dragging = true;
-dragStartX = e.clientX;
-dragStartY = e.clientY;
-});
-window.addEventListener("mousemove", (e) => {
-if (!dragging) return;
-rotY += (e.clientX - dragStartX) * 0.008;
-tiltX = Math.max(0.25, Math.min(1.45, tiltX + (e.clientY - dragStartY) * 0.008));
-dragStartX = e.clientX;
-dragStartY = e.clientY;
-});
-window.addEventListener("mouseup", () => {
-dragging = false;
-});
-document.getElementById("spinBtn").addEventListener("click", startSpin);
-document.getElementById("resetTiltBtn").addEventListener("click", () => {
-tiltX = 1.02;
-rotY = 0;
-});
-requestAnimationFrame(render);
-</script>
+        else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.stroke();
+
+      const drawables = new Array();
+
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const a = currentRingAngle + i * STEP_ANGLE;
+        const pMid = project3D(Math.cos(a) * 192, 0, Math.sin(a) * 192);
+        const pIn = project3D(Math.cos(a) * innerR, 0, Math.sin(a) * innerR);
+        const pOut = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
+        drawables.push({
+          type: "slot",
+          idx: i,
+          z: pMid.z,
+          pMid: pMid,
+          pIn: pIn,
+          pOut: pOut
+        });
+      }
+
+      const pBall = project3D(Math.cos(ballAngle) * ballRadius, -5, Math.sin(ballAngle) * ballRadius);
+      drawables.push({
+        type: "ball",
+        z: pBall.z - 2,
+        p: pBall
+      });
+
+      drawables.sort((a, b) => b.z - a.z);
+
+      for (let i = 0; i < drawables.length; i++) {
+        const item = drawables[i];
+        if (item.type === "slot") {
+          const isEven = item.idx % 2 === 0;
+          const isTarget = !isSpinning && item.idx === targetSlotIndex;
+
+          ctx.strokeStyle = isTarget ? "#ff7b29" : "#2a3136";
+          ctx.lineWidth = isTarget ? 2 : 1;
+          ctx.beginPath();
+          ctx.moveTo(item.pIn.sx, item.pIn.sy);
+          ctx.lineTo(item.pOut.sx, item.pOut.sy);
+          ctx.stroke();
+
+          ctx.fillStyle = isTarget ? "#ff7b29" : (isEven ? "#38bdf8" : "#93a0a8");
+          ctx.font = "bold " + Math.max(9, Math.round(11 * item.pMid.scale)) + "px monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(SLOTS[item.idx], item.pMid.sx, item.pMid.sy);
+        } else {
+          const blink = 0.75 + 0.25 * Math.sin(now * 0.018);
+          ctx.save();
+          ctx.globalAlpha = blink;
+          ctx.fillStyle = "#ffffff";
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(item.p.sx, item.p.sy, Math.max(4, 6.2 * item.p.scale), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    canvas.addEventListener("mousedown", (e) => {
+      dragging = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      rotY += (e.clientX - dragStartX) * 0.008;
+      tiltX = Math.max(0.25, Math.min(1.45, tiltX + (e.clientY - dragStartY) * 0.008));
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+    });
+
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+    });
+
+    document.getElementById("spinBtn").addEventListener("click", startSpin);
+    document.getElementById("resetTiltBtn").addEventListener("click", () => {
+      tiltX = 1.02;
+      rotY = 0;
+    });
+
+    requestAnimationFrame(render);
+  </script>
 </body>
 </html>
