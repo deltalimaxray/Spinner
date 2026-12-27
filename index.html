@@ -211,16 +211,17 @@
       </div>
     </div>
   </div>
-
-  <script>
+    <script>
     const canvas = document.getElementById("ringCanvas");
     const ctx = canvas.getContext("2d");
     const statusBadge = document.getElementById("statusBadge");
     const historyList = document.getElementById("historyList");
 
-    // Fixed sequence including "0", "00", "000", and "1" through "36" (39 total slots)
-    const SLOTS = new Array("0", "00", "000").concat(
-      Array.from({ length: 36 }, (_, i) => String(i + 1).padStart(2, "0"))
+    // Fixed non-linear arrangement with "0", "00", and "000" separated evenly (120 degrees apart)
+    const SLOTS = new Array(
+      "0",   "28", "09", "26", "30", "11", "07", "20", "32", "17", "05", "22", "34",
+      "00",  "15", "03", "24", "36", "13", "01", "27", "10", "25", "29", "12", "08",
+      "000", "19", "31", "18", "06", "21", "33", "16", "04", "23", "35", "14", "02"
     );
     const SLOT_COUNT = SLOTS.length;
     const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
@@ -229,18 +230,47 @@
     let tiltX = 1.02;
     let rotY = 0;
     let ballAngle = 0;
-    let ballRadius = 195;
+    let ballRadius = 184;
+    let ballY = -5;
 
     let isSpinning = false;
     let spinStartTime = 0;
-    let spinDuration = 13600;
+    let spinDuration = 14000;
     let startRingAngle = 0;
     let targetRingAngle = 0;
     let startBallAngle = 0;
     let targetBallAngle = 0;
     let targetSlotIndex = 0;
+    let tailDrift = 0;
+    let lastSpokeBucket = -1;
 
+    // Ghost rise & star explosion state
+    let ghostAnim = null;
+    const starParticles = new Array();
     const landedHistory = new Array();
+
+    // Web Audio pocket click synthesizer
+    let audioCtx = null;
+    function playPocketTick(intensity) {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      const pitch = 920 + Math.random() * 240;
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.028);
+      gain.gain.setValueAtTime(Math.min(0.12, 0.03 + intensity * 0.08), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.035);
+    }
 
     function secureRandomIndex(max) {
       const arr = new Uint32Array(1);
@@ -269,19 +299,56 @@
       };
     }
 
+    function triggerStarExplosion(worldX, worldY, worldZ, labelText) {
+      ghostAnim = {
+        x: worldX,
+        y: worldY,
+        z: worldZ,
+        text: labelText,
+        start: performance.now(),
+        duration: 1600,
+        exploded: false
+      };
+    }
+
+    function spawnStarBurst(wx, wy, wz) {
+      const colors = new Array("#ffffff", "#38bdf8", "#ff7b29", "#64c855");
+      for (let i = 0; i < 42; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = (Math.random() - 0.5) * Math.PI;
+        const spd = 1.6 + Math.random() * 3.4;
+        starParticles.push({
+          x: wx,
+          y: wy,
+          z: wz,
+          vx: Math.cos(theta) * Math.cos(phi) * spd,
+          vy: Math.sin(phi) * spd - 1.2,
+          vz: Math.sin(theta) * Math.cos(phi) * spd,
+          life: 1.0,
+          decay: 0.016 + Math.random() * 0.012,
+          color: colors[i % colors.length]
+        });
+      }
+    }
+
     function startSpin() {
       if (isSpinning) return;
       isSpinning = true;
       spinStartTime = performance.now();
-      // 4x longer spin duration (12.8s to 16.0s)
-      spinDuration = 12800 + secureRandomIndex(3200);
+
+      // 4x base duration (~13.5s) with +/- 0.2% to 0.4% randomized tail variation
+      const sign = secureRandomIndex(2) === 0 ? -1 : 1;
+      const pct = 0.002 + (secureRandomIndex(201) / 100000);
+      tailDrift = sign * pct;
+      spinDuration = Math.round(13600 * (1 + tailDrift));
 
       targetSlotIndex = secureRandomIndex(SLOT_COUNT);
       statusBadge.textContent = "...";
+      lastSpokeBucket = -1;
 
       startRingAngle = startRingAngle % (Math.PI * 2);
       const ringTurns = 10 * Math.PI * 2;
-      targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(12) * STEP_ANGLE;
+      targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(14) * STEP_ANGLE;
 
       const finalSlotWorldAngle = targetRingAngle + targetSlotIndex * STEP_ANGLE;
       startBallAngle = ballAngle % (Math.PI * 2);
@@ -306,47 +373,71 @@
 
         currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
         ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
-        ballRadius = 212 - 28 * Math.pow(eased, 1.6);
+
+        // Radial drop + jumping bounce envelope across spokes during mid-to-late spin
+        const baseR = 214 - 30 * Math.pow(eased, 1.5);
+        const bouncePhase = Math.max(0, (t - 0.35) / 0.65);
+        const damp = Math.pow(1 - bouncePhase, 1.8);
+        const hop = Math.abs(Math.sin(t * 95)) * 18 * damp;
+        ballRadius = baseR + Math.sin(t * 70) * 6 * damp;
+        ballY = -5 - hop;
+
+        // Play pocket click whenever relative angle crosses a spoke divider
+        const relAngle = ((ballAngle - currentRingAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        const spokeBucket = Math.floor(relAngle / STEP_ANGLE);
+        if (spokeBucket !== lastSpokeBucket) {
+          lastSpokeBucket = spokeBucket;
+          playPocketTick(1 - t * 0.65);
+        }
 
         if (t >= 1) {
           isSpinning = false;
           startRingAngle = currentRingAngle;
+          ballY = -5;
           const label = SLOTS[targetSlotIndex];
           statusBadge.textContent = label;
 
           landedHistory.unshift(label);
           if (landedHistory.length > 14) landedHistory.pop();
           historyList.textContent = landedHistory.join("  •  ");
+
+          const winAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
+          triggerStarExplosion(Math.cos(winAngle) * 192, -8, Math.sin(winAngle) * 192, label);
         }
       } else {
         currentRingAngle = startRingAngle;
         ballAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
         ballRadius = 184;
+        ballY = -5;
       }
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Draw outer structural 3D ring
+      // Draw outer & inner structural 3D rings
       const outerR = 225;
       const innerR = 160;
-      ctx.strokeStyle = "#32393e";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      for (let i = 0; i <= 72; i++) {
-        const a = (i / 72) * Math.PI * 2;
-        const p = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
-        if (i === 0) ctx.moveTo(p.sx, p.sy);
-        else ctx.lineTo(p.sx, p.sy);
-      }
-      ctx.stroke();
+      [outerR, innerR].forEach((r) => {
+        ctx.strokeStyle = "#32393e";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * Math.PI * 2;
+          const p = project3D(Math.cos(a) * r, 0, Math.sin(a) * r);
+          if (i === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.stroke();
+      });
 
       const drawables = new Array();
 
       for (let i = 0; i < SLOT_COUNT; i++) {
         const a = currentRingAngle + i * STEP_ANGLE;
+        // Offset spoke by -STEP_ANGLE / 2 so spokes sit on either side of each number
+        const spokeA = a - STEP_ANGLE * 0.5;
         const pMid = project3D(Math.cos(a) * 192, 0, Math.sin(a) * 192);
-        const pIn = project3D(Math.cos(a) * innerR, 0, Math.sin(a) * innerR);
-        const pOut = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
+        const pIn = project3D(Math.cos(spokeA) * innerR, 0, Math.sin(spokeA) * innerR);
+        const pOut = project3D(Math.cos(spokeA) * outerR, 0, Math.sin(spokeA) * outerR);
         drawables.push({
           type: "slot",
           idx: i,
@@ -357,7 +448,7 @@
         });
       }
 
-      const pBall = project3D(Math.cos(ballAngle) * ballRadius, -5, Math.sin(ballAngle) * ballRadius);
+      const pBall = project3D(Math.cos(ballAngle) * ballRadius, ballY, Math.sin(ballAngle) * ballRadius);
       drawables.push({
         type: "ball",
         z: pBall.z - 2,
@@ -369,23 +460,27 @@
       for (let i = 0; i < drawables.length; i++) {
         const item = drawables[i];
         if (item.type === "slot") {
+          const val = SLOTS[item.idx];
+          const isZeroGroup = val === "0" || val === "00" || val === "000";
           const isEven = item.idx % 2 === 0;
           const isTarget = !isSpinning && item.idx === targetSlotIndex;
 
           ctx.strokeStyle = isTarget ? "#ff7b29" : "#2a3136";
-          ctx.lineWidth = isTarget ? 2 : 1;
+          ctx.lineWidth = isTarget ? 1.8 : 1;
           ctx.beginPath();
           ctx.moveTo(item.pIn.sx, item.pIn.sy);
           ctx.lineTo(item.pOut.sx, item.pOut.sy);
           ctx.stroke();
 
-          ctx.fillStyle = isTarget ? "#ff7b29" : (isEven ? "#38bdf8" : "#93a0a8");
+          ctx.fillStyle = isTarget
+            ? "#ff7b29"
+            : (isZeroGroup ? "#64c855" : (isEven ? "#38bdf8" : "#93a0a8"));
           ctx.font = "bold " + Math.max(9, Math.round(11 * item.pMid.scale)) + "px monospace";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(SLOTS[item.idx], item.pMid.sx, item.pMid.sy);
+          ctx.fillText(val, item.pMid.sx, item.pMid.sy);
         } else {
-          const blink = 0.75 + 0.25 * Math.sin(now * 0.018);
+          const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
           ctx.save();
           ctx.globalAlpha = blink;
           ctx.fillStyle = "#ffffff";
@@ -397,37 +492,81 @@
           ctx.restore();
         }
       }
-    }
 
-    let dragging = false;
-    let dragStartX = 0;
-    let dragStartY = 0;
-
-    canvas.addEventListener("mousedown", (e) => {
-      dragging = true;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-    });
-
-    window.addEventListener("mousemove", (e) => {
-      if (!dragging) return;
-      rotY += (e.clientX - dragStartX) * 0.008;
-      tiltX = Math.max(0.25, Math.min(1.45, tiltX + (e.clientY - dragStartY) * 0.008));
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-    });
-
-    window.addEventListener("mouseup", () => {
-      dragging = false;
-    });
-
-    document.getElementById("spinBtn").addEventListener("click", startSpin);
-    document.getElementById("resetTiltBtn").addEventListener("click", () => {
-      tiltX = 1.02;
-      rotY = 0;
-    });
-
-    requestAnimationFrame(render);
+      // Render Ghost Number Rise -> Starburst Explosion
+if (ghostAnim) {
+const gElapsed = now - ghostAnim.start;
+const gt = gElapsed / ghostAnim.duration;
+if (gt < 0.55) {
+const riseP = gt / 0.55;
+const gy = ghostAnim.y - riseP * 68;
+const gp = project3D(ghostAnim.x, gy, ghostAnim.z);
+ctx.save();
+ctx.globalAlpha = 1 - riseP * 0.25;
+ctx.fillStyle = "#ffffff";
+ctx.shadowBlur = 14;
+ctx.shadowColor = "#38bdf8";
+ctx.font = "bold " + Math.round((16 + riseP * 14) * gp.scale) + "px monospace";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText(ghostAnim.text, gp.sx, gp.sy);
+ctx.restore();
+} else {
+if (!ghostAnim.exploded) {
+ghostAnim.exploded = true;
+spawnStarBurst(ghostAnim.x, ghostAnim.y - 68, ghostAnim.z);
+}
+if (gt >= 1) ghostAnim = null;
+}
+}
+// Render 3D Starburst Sparks
+for (let i = starParticles.length - 1; i >= 0; i--) {
+const sp = starParticles[i];
+sp.x += sp.vx;
+sp.y += sp.vy;
+sp.z += sp.vz;
+sp.vy += 0.06;
+sp.life -= sp.decay;
+if (sp.life <= 0) {
+starParticles.splice(i, 1);
+continue;
+}
+const pp = project3D(sp.x, sp.y, sp.z);
+ctx.save();
+ctx.globalAlpha = sp.life;
+ctx.fillStyle = sp.color;
+ctx.shadowBlur = 8;
+ctx.shadowColor = sp.color;
+ctx.beginPath();
+ctx.arc(pp.sx, pp.sy, Math.max(1.5, 3.2 * pp.scale), 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+}
+let dragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+canvas.addEventListener("mousedown", (e) => {
+dragging = true;
+dragStartX = e.clientX;
+dragStartY = e.clientY;
+});
+window.addEventListener("mousemove", (e) => {
+if (!dragging) return;
+rotY += (e.clientX - dragStartX) * 0.008;
+tiltX = Math.max(0.25, Math.min(1.45, tiltX + (e.clientY - dragStartY) * 0.008));
+dragStartX = e.clientX;
+dragStartY = e.clientY;
+});
+window.addEventListener("mouseup", () => {
+dragging = false;
+});
+document.getElementById("spinBtn").addEventListener("click", startSpin);
+document.getElementById("resetTiltBtn").addEventListener("click", () => {
+tiltX = 1.02;
+rotY = 0;
+});
+requestAnimationFrame(render);
   </script>
 </body>
 </html>
