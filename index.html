@@ -211,65 +211,82 @@
       </div>
     </div>
   </div>
-    <script>
+      <script>
     const canvas = document.getElementById("ringCanvas");
     const ctx = canvas.getContext("2d");
     const statusBadge = document.getElementById("statusBadge");
     const historyList = document.getElementById("historyList");
 
-    // Fixed non-linear arrangement with "0", "00", and "000" separated evenly (120 degrees apart)
+    // Fixed non-linear sequence with single digits 1-9 (no leading zeros) and 0 / 00 / 000 spaced 120° apart
     const SLOTS = new Array(
-      "0",   "28", "09", "26", "30", "11", "07", "20", "32", "17", "05", "22", "34",
-      "00",  "15", "03", "24", "36", "13", "01", "27", "10", "25", "29", "12", "08",
-      "000", "19", "31", "18", "06", "21", "33", "16", "04", "23", "35", "14", "02"
+      "0",   "28", "9",  "26", "30", "11", "7",  "20", "32", "17", "5",  "22", "34",
+      "00",  "15", "3",  "24", "36", "13", "1",  "27", "10", "25", "29", "12", "8",
+      "000", "19", "31", "18", "6",  "21", "33", "16", "4",  "23", "35", "14", "2"
     );
     const SLOT_COUNT = SLOTS.length;
     const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
 
-    // 3D perspective camera parameters
     let tiltX = 1.02;
     let rotY = 0;
     let ballAngle = 0;
-    let ballRadius = 184;
+    let ballRadius = 192;
     let ballY = -5;
 
     let isSpinning = false;
     let spinStartTime = 0;
-    let spinDuration = 14000;
+    let spinDuration = 13600;
     let startRingAngle = 0;
     let targetRingAngle = 0;
     let startBallAngle = 0;
     let targetBallAngle = 0;
     let targetSlotIndex = 0;
     let tailDrift = 0;
-    let lastSpokeBucket = -1;
+    let lastHalfCycle = -1;
 
-    // Ghost rise & star explosion state
     let ghostAnim = null;
     const starParticles = new Array();
     const landedHistory = new Array();
 
-    // Web Audio pocket click synthesizer
+    // Dual-oscillator FM wave synth synced to the ball's bounce sin wave touching the circle boundaries
     let audioCtx = null;
-    function playPocketTick(intensity) {
+    function playWaveTouch(sinVal, progress) {
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         audioCtx = new Ctx();
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
+
       const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      const pitch = 920 + Math.random() * 240;
-      osc.frequency.setValueAtTime(pitch, now);
-      osc.frequency.exponentialRampToValueAtTime(340, now + 0.028);
-      gain.gain.setValueAtTime(Math.min(0.12, 0.03 + intensity * 0.08), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.035);
+      const carrier = audioCtx.createOscillator();
+      const mod = audioCtx.createOscillator();
+      const modGain = audioCtx.createGain();
+      const mainGain = audioCtx.createGain();
+
+      // Base pitch follows the sin phase and slows down as the spin settles
+      const baseFreq = 320 + Math.abs(sinVal) * 580 + (1 - progress) * 260;
+      const endFreq = baseFreq * (sinVal >= 0 ? 1.32 : 0.74);
+
+      carrier.type = "sine";
+      carrier.frequency.setValueAtTime(baseFreq, now);
+      carrier.frequency.exponentialRampToValueAtTime(Math.max(120, endFreq), now + 0.055);
+
+      mod.type = "triangle";
+      mod.frequency.setValueAtTime(85 + (1 - progress) * 140, now);
+      modGain.gain.setValueAtTime(90 * (1 - progress * 0.6), now);
+      modGain.gain.exponentialRampToValueAtTime(5, now + 0.055);
+
+      mainGain.gain.setValueAtTime(Math.max(0.015, 0.075 * (1 - progress * 0.7)), now);
+      mainGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+
+      mod.connect(modGain);
+      modGain.connect(carrier.frequency);
+      carrier.connect(mainGain);
+      mainGain.connect(audioCtx.destination);
+
+      mod.start(now);
+      carrier.start(now);
+      mod.stop(now + 0.065);
+      carrier.stop(now + 0.065);
     }
 
     function secureRandomIndex(max) {
@@ -336,7 +353,6 @@
       isSpinning = true;
       spinStartTime = performance.now();
 
-      // 4x base duration (~13.5s) with +/- 0.2% to 0.4% randomized tail variation
       const sign = secureRandomIndex(2) === 0 ? -1 : 1;
       const pct = 0.002 + (secureRandomIndex(201) / 100000);
       tailDrift = sign * pct;
@@ -344,15 +360,16 @@
 
       targetSlotIndex = secureRandomIndex(SLOT_COUNT);
       statusBadge.textContent = "...";
-      lastSpokeBucket = -1;
+      lastHalfCycle = -1;
 
+      // Both ring and ball orbit forward in the SAME direction
       startRingAngle = startRingAngle % (Math.PI * 2);
-      const ringTurns = 10 * Math.PI * 2;
+      const ringTurns = 8 * Math.PI * 2;
       targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(14) * STEP_ANGLE;
 
       const finalSlotWorldAngle = targetRingAngle + targetSlotIndex * STEP_ANGLE;
       startBallAngle = ballAngle % (Math.PI * 2);
-      const ballTurns = -16 * Math.PI * 2;
+      const ballTurns = 18 * Math.PI * 2;
       const delta = ((finalSlotWorldAngle - startBallAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       targetBallAngle = startBallAngle + ballTurns + delta;
     }
@@ -364,6 +381,9 @@
     function render(now) {
       requestAnimationFrame(render);
 
+      const outerR = 225;
+      const innerR = 160;
+      const midR = (outerR + innerR) / 2;
       let currentRingAngle = startRingAngle;
 
       if (isSpinning) {
@@ -374,25 +394,24 @@
         currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
         ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
 
-        // Radial drop + jumping bounce envelope across spokes during mid-to-late spin
-        const baseR = 214 - 30 * Math.pow(eased, 1.5);
-        const bouncePhase = Math.max(0, (t - 0.35) / 0.65);
-        const damp = Math.pow(1 - bouncePhase, 1.8);
-        const hop = Math.abs(Math.sin(t * 95)) * 18 * damp;
-        ballRadius = baseR + Math.sin(t * 70) * 6 * damp;
-        ballY = -5 - hop;
+        // Sine-driven radial & vertical bounce between innerR (160) and outerR (225)
+        const wavePhase = t * 88;
+        const sinVal = Math.sin(wavePhase);
+        const damp = Math.pow(1 - t, 1.45);
+        ballRadius = midR + sinVal * 30 * damp;
+        ballY = -5 - Math.abs(sinVal) * 14 * damp;
 
-        // Play pocket click whenever relative angle crosses a spoke divider
-        const relAngle = ((ballAngle - currentRingAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-        const spokeBucket = Math.floor(relAngle / STEP_ANGLE);
-        if (spokeBucket !== lastSpokeBucket) {
-          lastSpokeBucket = spokeBucket;
-          playPocketTick(1 - t * 0.65);
+        // Trigger wave-modulated sound each time the sine wave peaks at the inner or outer boundary line
+        const halfCycle = Math.floor((wavePhase + Math.PI / 2) / Math.PI);
+        if (halfCycle !== lastHalfCycle && damp > 0.04) {
+          lastHalfCycle = halfCycle;
+          playWaveTouch(sinVal, t);
         }
 
         if (t >= 1) {
           isSpinning = false;
           startRingAngle = currentRingAngle;
+          ballRadius = midR;
           ballY = -5;
           const label = SLOTS[targetSlotIndex];
           statusBadge.textContent = label;
@@ -402,20 +421,18 @@
           historyList.textContent = landedHistory.join("  •  ");
 
           const winAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
-          triggerStarExplosion(Math.cos(winAngle) * 192, -8, Math.sin(winAngle) * 192, label);
+          triggerStarExplosion(Math.cos(winAngle) * midR, -8, Math.sin(winAngle) * midR, label);
         }
       } else {
         currentRingAngle = startRingAngle;
         ballAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
-        ballRadius = 184;
+        ballRadius = midR;
         ballY = -5;
       }
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Draw outer & inner structural 3D rings
-      const outerR = 225;
-      const innerR = 160;
+      // Draw outer & inner structural 3D boundary rings
       [outerR, innerR].forEach((r) => {
         ctx.strokeStyle = "#32393e";
         ctx.lineWidth = 1.4;
@@ -431,23 +448,36 @@
 
       const drawables = new Array();
 
+      // Add spoke dividers (lighting up BOTH sides of the landed number in bright orange)
       for (let i = 0; i < SLOT_COUNT; i++) {
-        const a = currentRingAngle + i * STEP_ANGLE;
-        // Offset spoke by -STEP_ANGLE / 2 so spokes sit on either side of each number
-        const spokeA = a - STEP_ANGLE * 0.5;
-        const pMid = project3D(Math.cos(a) * 192, 0, Math.sin(a) * 192);
+        const spokeA = currentRingAngle + (i - 0.5) * STEP_ANGLE;
         const pIn = project3D(Math.cos(spokeA) * innerR, 0, Math.sin(spokeA) * innerR);
         const pOut = project3D(Math.cos(spokeA) * outerR, 0, Math.sin(spokeA) * outerR);
+        const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
+        const isSpliceSide = !isSpinning && (i === targetSlotIndex || prevSlot === targetSlotIndex);
+
+        drawables.push({
+          type: "spoke",
+          z: (pIn.z + pOut.z) * 0.5,
+          pIn: pIn,
+          pOut: pOut,
+          isSplice: isSpliceSide
+        });
+      }
+
+      // Add pocket numbers
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const a = currentRingAngle + i * STEP_ANGLE;
+        const pMid = project3D(Math.cos(a) * midR, 0, Math.sin(a) * midR);
         drawables.push({
           type: "slot",
           idx: i,
           z: pMid.z,
-          pMid: pMid,
-          pIn: pIn,
-          pOut: pOut
+          pMid: pMid
         });
       }
 
+      // Add rolling white pinpoint marker
       const pBall = project3D(Math.cos(ballAngle) * ballRadius, ballY, Math.sin(ballAngle) * ballRadius);
       drawables.push({
         type: "ball",
@@ -459,43 +489,48 @@
 
       for (let i = 0; i < drawables.length; i++) {
         const item = drawables[i];
-        if (item.type === "slot") {
-          const val = SLOTS[item.idx];
-          const isEven = item.idx % 2 === 0;
-          const isTarget = !isSpinning && item.idx === targetSlotIndex;
-
-          ctx.strokeStyle = isTarget ? "#ffffff" : "#2a3136";
-          ctx.lineWidth = isTarget ? 1.8 : 1;
-          ctx.beginPath();
-          ctx.moveTo(item.pIn.sx, item.pIn.sy);
-          ctx.lineTo(item.pOut.sx, item.pOut.sy);
-          ctx.stroke();
-
-          let slotColor = isEven ? "#38bdf8" : "#ff7b29";
-          if (val === "0") slotColor = "#ef4444";
-          else if (val === "00") slotColor = "#facc15";
-          else if (val === "000") slotColor = "#64c855";
-          
-          ctx.fillStyle = isTarget ? "#ffffff" : slotColor;
-          ctx.font = "bold " + Math.max(9, Math.round(11 * item.pMid.scale)) + "px monospace";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(val, item.pMid.sx, item.pMid.sy);
-        } else {
-          const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
+        if (item.type === "spoke") {
           ctx.save();
-          ctx.globalAlpha = blink;
-          ctx.fillStyle = "#ffffff";
-          ctx.shadowBlur = 12;
-          ctx.shadowColor = "#ffffff";
-          ctx.beginPath();
-          ctx.arc(item.p.sx, item.p.sy, Math.max(4, 6.2 * item.p.scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-
-      // Render Ghost Number Rise -> Starburst Explosion
+          if (item.isSplice) {
+            ctx.strokeStyle = "#ff7b29";
+            ctx.lineWidth = 2.6;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#ff7b29";
+          } else {
+            ctx.strokeStyle = "#2a3136";
+            ctx.lineWidth = 1;
+          }
+        ctx.beginPath();
+ctx.moveTo(item.pIn.sx, item.pIn.sy);
+ctx.lineTo(item.pOut.sx, item.pOut.sy);
+ctx.stroke();
+ctx.restore();
+} else if (item.type === "slot") {
+const val = SLOTS[item.idx];
+const isEven = item.idx % 2 === 0;
+const isTarget = !isSpinning && item.idx === targetSlotIndex;
+let slotColor = isEven ? "#38bdf8" : "#ff7b29";
+if (val === "0") slotColor = "#ef4444";
+else if (val === "00") slotColor = "#facc15";
+else if (val === "000") slotColor = "#64c855";
+ctx.fillStyle = isTarget ? "#ffffff" : slotColor;
+ctx.font = "bold " + Math.max(9, Math.round(11 * item.pMid.scale)) + "px monospace";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText(val, item.pMid.sx, item.pMid.sy);
+} else {
+const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
+ctx.save();
+ctx.globalAlpha = blink;
+ctx.fillStyle = "#ffffff";
+ctx.shadowBlur = 12;
+ctx.shadowColor = "#ffffff";
+ctx.beginPath();
+ctx.arc(item.p.sx, item.p.sy, Math.max(4, 6.2 * item.p.scale), 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+}
 if (ghostAnim) {
 const gElapsed = now - ghostAnim.start;
 const gt = gElapsed / ghostAnim.duration;
@@ -521,7 +556,6 @@ spawnStarBurst(ghostAnim.x, ghostAnim.y - 68, ghostAnim.z);
 if (gt >= 1) ghostAnim = null;
 }
 }
-// Render 3D Starburst Sparks
 for (let i = starParticles.length - 1; i >= 0; i--) {
 const sp = starParticles[i];
 sp.x += sp.vx;
