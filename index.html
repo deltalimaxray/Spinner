@@ -461,20 +461,22 @@
         const item = drawables[i];
         if (item.type === "slot") {
           const val = SLOTS[item.idx];
-          const isZeroGroup = val === "0" || val === "00" || val === "000";
           const isEven = item.idx % 2 === 0;
           const isTarget = !isSpinning && item.idx === targetSlotIndex;
 
-          ctx.strokeStyle = isTarget ? "#ff7b29" : "#2a3136";
+          ctx.strokeStyle = isTarget ? "#ffffff" : "#2a3136";
           ctx.lineWidth = isTarget ? 1.8 : 1;
           ctx.beginPath();
           ctx.moveTo(item.pIn.sx, item.pIn.sy);
           ctx.lineTo(item.pOut.sx, item.pOut.sy);
           ctx.stroke();
 
-          ctx.fillStyle = isTarget
-            ? "#ff7b29"
-            : (isZeroGroup ? "#64c855" : (isEven ? "#38bdf8" : "#93a0a8"));
+          let slotColor = isEven ? "#38bdf8" : "#ff7b29";
+          if (val === "0") slotColor = "#ef4444";
+          else if (val === "00") slotColor = "#facc15";
+          else if (val === "000") slotColor = "#64c855";
+          
+          ctx.fillStyle = isTarget ? "#ffffff" : slotColor;
           ctx.font = "bold " + Math.max(9, Math.round(11 * item.pMid.scale)) + "px monospace";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
