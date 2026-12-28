@@ -423,24 +423,6 @@ const cue = balls[0];
           ctx.restore();
         }
       }
-  
-balls.forEach((b) => {
-if (!b.active) return;
-ctx.save();
-ctx.fillStyle = b.color;
-ctx.shadowBlur = b.isCue ? 10 : 5;
-ctx.shadowColor = b.stroke || b.color;
-ctx.beginPath();
-ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-ctx.fill();
-if (b.stroke) {
-ctx.strokeStyle = b.stroke;
-ctx.lineWidth = 1.2;
-ctx.stroke();
-}
-ctx.restore();
-});
-}
 canvas.addEventListener("mousedown", (e) => {
 const rect = canvas.getBoundingClientRect();
 mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
