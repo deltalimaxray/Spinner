@@ -1017,203 +1017,234 @@ ctx.stroke();
 ctx.restore();
 });
 }
-function draw() {
-requestAnimationFrame(draw);
-stepPhysics();
-ctx.clearRect(0, 0, canvas.width, canvas.height);
-drawTableMarkings();
-const cue = balls[0];
-const readyToShoot = cue && cue.active && allBallsStopped() && !ballInHand;
-if (ballInHand && cue) {
-ctx.save();
-ctx.setLineDash([4, 4]);
-ctx.strokeStyle = "#38bdf8";
-ctx.lineWidth = 1.5;
-ctx.beginPath();
-ctx.arc(cue.x, cue.y, BALL_R + 4, 0, Math.PI * 2);
-ctx.stroke();
-ctx.restore();
-}
-if (readyToShoot) {
-if (!isPulling) {
-aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
-}
-let rx = cue.x;
-let ry = cue.y;
-let rvx = Math.cos(aimAngle);
-let rvy = Math.sin(aimAngle);
-const minX = RAIL + BALL_R;
-const maxX = canvas.width - RAIL - BALL_R;
-const minY = RAIL + BALL_R;
-const maxY = canvas.height - RAIL - BALL_R;
-const points = new Array({ x: rx, y: ry });
-const maxDist = 200 + pullDistance * 2.0;
-const stepSize = 3;
-for (let d = 0; d < maxDist; d += stepSize) {
-rx += rvx * stepSize;
-ry += rvy * stepSize;
-let hitBall = null;
-for (let bIdx = 1; bIdx < balls.length; bIdx++) {
-const ob = balls[bIdx];
-if (ob.active && Math.hypot(rx - ob.x, ry - ob.y) <= BALL_R * 2) {
-hitBall = ob;
-break;
-}
-}
-if (hitBall) {
-points.push({ x: rx, y: ry, target: hitBall });
-break;
-}
-let bounced = false;
-if (rx <= minX) { rx = minX; rvx = -rvx; bounced = true; }
-else if (rx >= maxX) { rx = maxX; rvx = -rvx; bounced = true; }
-if (ry <= minY) { ry = minY; rvy = -rvy; bounced = true; }
-else if (ry >= maxY) { ry = maxY; rvy = -rvy; bounced = true; }
-if (bounced) {
-points.push({ x: rx, y: ry });
-if (points.length > 3) break;
-}
-}
-if (points.length === 1 || !points[points.length - 1].target) {
-points.push({ x: rx, y: ry });
-}
-ctx.save();
-for (let s = 0; s < points.length - 1; s++) {
-ctx.setLineDash([5, 5]);
-ctx.strokeStyle = s === 0 ? "rgba(56, 189, 248, 0.78)" : "rgba(255, 123, 41, 0.7)";
-ctx.lineWidth = s === 0 ? 1.5 : 1.25;
-ctx.beginPath();
-ctx.moveTo(points[s].x, points[s].y);
-ctx.lineTo(points[s + 1].x, points[s + 1].y);
-ctx.stroke();
-}
-const endPt = points[points.length - 1];
-ctx.setLineDash([]);
-ctx.strokeStyle = endPt.target ? "#64c855" : "rgba(255, 123, 41, 0.65)";
-ctx.lineWidth = 1.3;
-ctx.beginPath();
-ctx.arc(endPt.x, endPt.y, BALL_R, 0, Math.PI * 2);
-ctx.stroke();
-ctx.restore();
-drawCueStick(cue, aimAngle, isPulling ? pullDistance : 0);
-}
-balls.forEach((b) => {
-if (!b.active || !b.sprite) return;
-const sc = b.sinkScale || 1;
-const drawR = BALL_R * sc;
-ctx.save();
-ctx.translate(b.x, b.y);
-const heading = b.moveHeading || 0;
-const rollOffset = Math.sin(b.rollPhase || 0) * 0.45;
-ctx.rotate(heading + rollOffset);
-ctx.shadowBlur = 2.5;
-ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
-ctx.drawImage(b.sprite, -drawR, -drawR, drawR * 2, drawR * 2);
-ctx.restore();
-});
-}
-function canPlaceCueAt(px, py) {
-if (px < RAIL + BALL_R || px > canvas.width - RAIL - BALL_R) return false;
-if (py < RAIL + BALL_R || py > canvas.height - RAIL - BALL_R) return false;
-for (let i = 1; i < balls.length; i++) {
-if (balls[i].active && Math.hypot(px - balls[i].x, py - balls[i].y) < BALL_R * 2.05) {
-return false;
-}
-}
-return true;
-}
-canvas.addEventListener("mousemove", (e) => {
-const rect = canvas.getBoundingClientRect();
-mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-const cue = balls[0];
-if (ballInHand && cue) {
-if (canPlaceCueAt(mouseX, mouseY)) {
-cue.x = mouseX;
-cue.y = mouseY;
-}
-return;
-}
-if (isPulling) {
-const pullDx = pullStartX - mouseX;
-const pullDy = pullStartY - mouseY;
-pullDistance = Math.min(165, Math.hypot(pullDx, pullDy));
-if (pullDistance > 6) {
-aimAngle = Math.atan2(pullDy, pullDx);
-}
-}
-});
-canvas.addEventListener("mousedown", (e) => {
-const rect = canvas.getBoundingClientRect();
-mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-const cue = balls[0];
-if (!cue || !cue.active || !allBallsStopped()) return;
-if (ballInHand) {
-if (canPlaceCueAt(mouseX, mouseY)) {
-cue.x = mouseX;
-cue.y = mouseY;
-ballInHand = false;
-ballInHandBtn.classList.remove("active-mode");
-proficiencyNote = "P" + activePlayer + " Placed Cue Ball";
-updateTelemetry();
-}
-return;
-}
-isPulling = true;
-pullStartX = mouseX;
-pullStartY = mouseY;
-pullDistance = 0;
-aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
-});
-window.addEventListener("mouseup", () => {
-if (!isPulling) return;
-isPulling = false;
-const cue = balls[0];
-const power = Math.min(18, pullDistance * 0.115);
-if (cue && cue.active && power > 0.6) {
-const dirX = Math.cos(aimAngle);
-const dirY = Math.sin(aimAngle);
-shotInProgress = true;
-pottedThisTurn = false;
-fouledThisTurn = false;
-shotCushions = 0;
-firstTouchLabel = "None";
-caromHits.clear();
-proficiencyNote = "P" + activePlayer + " Shot in Motion...";
-cue.vx = dirX * power;
-cue.vy = dirY * power;
-cue.shotDirX = dirX;
-cue.shotDirY = dirY;
-cue.spinFollow = -spinY * (power * 0.42);
-cue.spinEnglish = spinX;
-playBallClick(power * 0.65);
-updateStatusBadge();
-}
-pullDistance = 0;
-});
-ballInHandBtn.addEventListener("click", () => {
-if (!allBallsStopped()) return;
-ballInHand = !ballInHand;
-ballInHandBtn.classList.toggle("active-mode", ballInHand);
-proficiencyNote = ballInHand ? "Move cursor to place White Ball" : "Ready";
-updateTelemetry();
-});
-function setMode(mode) {
-currentMode = mode;
-Object.keys(modeBtns).forEach((k) => {
-modeBtns[k].classList.toggle("active-mode", k === mode);
-});
-rackTable();
-}
-modeBtns.gb.addEventListener("click", () => setMode("gb"));
-modeBtns.us.addEventListener("click", () => setMode("us"));
-modeBtns.carom.addEventListener("click", () => setMode("carom"));
-modeBtns.ru.addEventListener("click", () => setMode("ru"));
-modeBtns.snooker.addEventListener("click", () => setMode("snooker"));
-document.getElementById("rackBtn").addEventListener("click", rackTable);
-rackTable();
-requestAnimationFrame(draw);
-</script>
+    function draw() {
+      requestAnimationFrame(draw);
+      stepPhysics();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawTableMarkings();
+
+      const cue = balls[0];
+      const readyToShoot = cue && cue.active && allBallsStopped() && !ballInHand;
+
+      if (ballInHand && cue) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cue.x, cue.y, BALL_R + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (readyToShoot) {
+        if (!isPulling) {
+          aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
+        }
+
+        let rx = cue.x;
+        let ry = cue.y;
+        let rvx = Math.cos(aimAngle);
+        let rvy = Math.sin(aimAngle);
+
+        const minX = RAIL + BALL_R;
+        const maxX = canvas.width - RAIL - BALL_R;
+        const minY = RAIL + BALL_R;
+        const maxY = canvas.height - RAIL - BALL_R;
+
+        const points = [{ x: rx, y: ry }];
+        const maxDist = 200 + pullDistance * 2.0;
+        const stepSize = 3;
+
+        for (let d = 0; d < maxDist; d += stepSize) {
+          rx += rvx * stepSize;
+          ry += rvy * stepSize;
+
+          let hitBall = null;
+          for (let bIdx = 1; bIdx < balls.length; bIdx++) {
+            const ob = balls[bIdx];
+            if (ob.active && Math.hypot(rx - ob.x, ry - ob.y) <= BALL_R * 2) {
+              hitBall = ob;
+              break;
+            }
+          }
+          if (hitBall) {
+            points.push({ x: rx, y: ry, target: hitBall });
+            break;
+          }
+
+          let bounced = false;
+          if (rx <= minX) { rx = minX; rvx = -rvx; bounced = true; }
+          else if (rx >= maxX) { rx = maxX; rvx = -rvx; bounced = true; }
+          if (ry <= minY) { ry = minY; rvy = -rvy; bounced = true; }
+          else if (ry >= maxY) { ry = maxY; rvy = -rvy; bounced = true; }
+
+          if (bounced) {
+            points.push({ x: rx, y: ry });
+            if (points.length > 3) break;
+          }
+        }
+
+        if (points.length === 1 || !points[points.length - 1].target) {
+          points.push({ x: rx, y: ry });
+        }
+
+        ctx.save();
+        for (let s = 0; s < points.length - 1; s++) {
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = s === 0 ? "rgba(56, 189, 248, 0.78)" : "rgba(255, 123, 41, 0.7)";
+          ctx.lineWidth = s === 0 ? 1.5 : 1.25;
+          ctx.beginPath();
+          ctx.moveTo(points[s].x, points[s].y);
+          ctx.lineTo(points[s + 1].x, points[s + 1].y);
+          ctx.stroke();
+        }
+
+        const endPt = points[points.length - 1];
+        ctx.setLineDash([]);
+        ctx.strokeStyle = endPt.target ? "#64c855" : "rgba(255, 123, 41, 0.65)";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(endPt.x, endPt.y, BALL_R, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        drawCueStick(cue, aimAngle, isPulling ? pullDistance : 0);
+      }
+
+      balls.forEach((b) => {
+        if (!b.active || !b.sprite) return;
+        const sc = b.sinkScale || 1;
+        const drawR = BALL_R * sc;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        const heading = b.moveHeading || 0;
+        const rollOffset = Math.sin(b.rollPhase || 0) * 0.45;
+        ctx.rotate(heading + rollOffset);
+        ctx.shadowBlur = 2.5;
+        ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+        ctx.drawImage(b.sprite, -drawR, -drawR, drawR * 2, drawR * 2);
+        ctx.restore();
+      });
+    }
+
+    function canPlaceCueAt(px, py) {
+      if (px < RAIL + BALL_R || px > canvas.width - RAIL - BALL_R) return false;
+      if (py < RAIL + BALL_R || py > canvas.height - RAIL - BALL_R) return false;
+      for (let i = 1; i < balls.length; i++) {
+        if (balls[i].active && Math.hypot(px - balls[i].x, py - balls[i].y) < BALL_R * 2.05) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
+      const cue = balls[0];
+      if (ballInHand && cue) {
+        if (canPlaceCueAt(mouseX, mouseY)) {
+          cue.x = mouseX;
+          cue.y = mouseY;
+        }
+        return;
+      }
+
+      if (isPulling) {
+        const pullDx = pullStartX - mouseX;
+        const pullDy = pullStartY - mouseY;
+        pullDistance = Math.min(165, Math.hypot(pullDx, pullDy));
+        if (pullDistance > 6) {
+          aimAngle = Math.atan2(pullDy, pullDx);
+        }
+      }
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      const cue = balls[0];
+      if (!cue || !cue.active || !allBallsStopped()) return;
+
+      if (ballInHand) {
+        if (canPlaceCueAt(mouseX, mouseY)) {
+          cue.x = mouseX;
+          cue.y = mouseY;
+          ballInHand = false;
+          ballInHandBtn.classList.remove("active-mode");
+          proficiencyNote = "P" + activePlayer + " Placed Cue Ball";
+          updateTelemetry();
+        }
+        return;
+      }
+
+      isPulling = true;
+      pullStartX = mouseX;
+      pullStartY = mouseY;
+      pullDistance = 0;
+      aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isPulling) return;
+      isPulling = false;
+      const cue = balls[0];
+      const power = Math.min(18, pullDistance * 0.115);
+      if (cue && cue.active && power > 0.6) {
+        const dirX = Math.cos(aimAngle);
+        const dirY = Math.sin(aimAngle);
+
+        shotInProgress = true;
+        pottedThisTurn = false;
+        fouledThisTurn = false;
+        shotCushions = 0;
+        firstTouchLabel = "None";
+        caromHits.clear();
+        proficiencyNote = "P" + activePlayer + " Shot in Motion...";
+
+        cue.vx = dirX * power;
+        cue.vy = dirY * power;
+        cue.shotDirX = dirX;
+        cue.shotDirY = dirY;
+
+        cue.spinFollow = -spinY * (power * 0.42);
+        cue.spinEnglish = spinX;
+        playBallClick(power * 0.65);
+        updateStatusBadge();
+      }
+      pullDistance = 0;
+    });
+
+    ballInHandBtn.addEventListener("click", () => {
+      if (!allBallsStopped()) return;
+      ballInHand = !ballInHand;
+      ballInHandBtn.classList.toggle("active-mode", ballInHand);
+      proficiencyNote = ballInHand ? "Move cursor to place White Ball" : "Ready";
+      updateTelemetry();
+    });
+
+    function setMode(mode) {
+      currentMode = mode;
+      Object.keys(modeBtns).forEach((k) => {
+        modeBtns[k].classList.toggle("active-mode", k === mode);
+      });
+      rackTable();
+    }
+
+    modeBtns.gb.addEventListener("click", () => setMode("gb"));
+    modeBtns.us.addEventListener("click", () => setMode("us"));
+    modeBtns.carom.addEventListener("click", () => setMode("carom"));
+    modeBtns.ru.addEventListener("click", () => setMode("ru"));
+    modeBtns.snooker.addEventListener("click", () => setMode("snooker"));
+
+    document.getElementById("rackBtn").addEventListener("click", rackTable);
+    rackTable();
+    requestAnimationFrame(draw);
+  </script>
 </body>
 </html>
