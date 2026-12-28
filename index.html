@@ -190,7 +190,7 @@
     <div class="card">
       <div class="header-row">
         <div class="title-main">3D Tilted Index Ring (36-Slot Orbital Selector)</div>
-        <span class="badge" id="statusBadge">IDLE • SLOT 00</span>
+        <span class="badge" id="statusBadge">IDLE</span>
       </div>
 
       <div class="stage-wrap" id="stageWrap">
@@ -207,7 +207,7 @@
           <button type="button" class="primary" id="spinBtn">Spin 3D Ring</button>
           <button type="button" id="resetTiltBtn">Reset 3D Tilt</button>
         </div>
-        <span class="hint">Drag canvas to adjust 3D tilt angle • 36 fixed slots (00–35)</span>
+        <span class="hint">Drag canvas to adjust 3D tilt angle • 36 fixed slots (1–36)</span>
       </div>
     </div>
   </div>
@@ -219,9 +219,9 @@
 
     // Fixed non-linear sequence with single digits 1-9 and 0 / 00 / 000 spaced 120° apart
     const SLOTS = new Array(
-      "0",   "28", "9",  "26", "30", "11", "7",  "20", "32", "17", "5",  "22", "34",
-      "00",  "15", "3",  "24", "36", "13", "1",  "27", "10", "25", "29", "12", "8",
-      "000", "19", "31", "18", "6",  "21", "33", "16", "4",  "23", "35", "14", "2"
+      "0",   "26", "3",  "35", "12", "28", "7",  "29", "18", "22", "9",  "31", "14",
+      "00",  "20", "1",  "33", "16", "24", "5",  "10", "23", "8", "30", "11", "36",
+      "000", "13", "27", "6", "34",  "17", "25", "2", "21",  "4", "19", "15", "32"
     );
     const SLOT_COUNT = SLOTS.length;
     const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
