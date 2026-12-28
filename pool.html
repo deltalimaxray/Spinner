@@ -300,7 +300,7 @@
         text: "Balls 1 through 9 are racked in a diamond. The cue ball must always strike the lowest-numbered ball on the table first; potting the 9-ball on a legal shot wins."
       },
       carom: {
-        title: "3-Cushion Carom Rules (61.5mm • No Pockets)",
+title: "3-Cushion Carom Rules (61.5mm • No Pockets)",
 text: "Played with 3 balls (White, Yellow, Red) on a pocketless table. Score 1 point when your cue ball contacts both object balls after touching at least 3 cushions."
 },
 ru: {
@@ -357,8 +357,8 @@ let RAIL = 22;
 let BALL_R = 8.2;
 let POCKET_R = 14.2;
 const FRICTION = 0.987;
-let POCKETS = [];
-let balls = [];
+let POCKETS = new Array();
+let balls = new Array();
 let pocketedCount = 0;
 let totalObjectBalls = 15;
 let activePlayer = 1;
@@ -381,14 +381,14 @@ let aimAngle = 0;
 let ballInHand = false;
 let spinX = 0;
 let spinY = 0;
-const SNOOKER_SPOTS = [
+const SNOOKER_SPOTS = new Array(
 { name: "Black",  points: 7, x: 662, y: 190 },
 { name: "Pink",   points: 6, x: 528, y: 190 },
 { name: "Blue",   points: 5, x: 370, y: 190 },
 { name: "Brown",  points: 4, x: 168, y: 190 },
 { name: "Green",  points: 3, x: 168, y: 142 },
 { name: "Yellow", points: 2, x: 168, y: 238 }
-];
+);
 function getActivePlayerName() {
 const raw = activePlayer === 1 ? p1NameInput.value : p2NameInput.value;
 return raw.trim() || ("Player " + activePlayer);
@@ -545,20 +545,20 @@ return;
 }
 function buildPockets() {
 if (currentMode === "carom") {
-POCKETS = [];
+POCKETS = new Array();
 return;
 }
 const w = canvas.width;
 const h = canvas.height;
 const cOff = RAIL + 1;
-POCKETS = [
+POCKETS = new Array(
 { x: cOff, y: cOff },
 { x: w / 2, y: RAIL - 3 },
 { x: w - cOff, y: cOff },
 { x: cOff, y: h - cOff },
 { x: w / 2, y: h - RAIL + 3 },
 { x: w - cOff, y: h - cOff }
-];
+);
 }
 function rackTable() {
 pocketedCount = 0;
@@ -576,7 +576,7 @@ isPulling = false;
 pullDistance = 0;
 ballInHand = false;
 ballInHandBtn.classList.remove("active-mode");
-balls = [];
+balls = new Array();
 const ruleInfo = MODE_RULES[currentMode];
 rulesHeading.textContent = ruleInfo.title;
 rulesBody.textContent = ruleInfo.text;
@@ -589,13 +589,13 @@ POCKET_R = 14.2;
 totalObjectBalls = 15;
 buildPockets();
 balls.push({ x: 160, y: 150, vx: 0, vy: 0, color: "#f8fafc", label: "White Cue", isCue: true, active: true, rollPhase: 0, sinkScale: 1 });
-const pattern = [
+const pattern = new Array(
 "#ef4444",
 "#facc15", "#ef4444",
 "#ef4444", "#181b1e", "#facc15",
 "#facc15", "#ef4444", "#facc15", "#ef4444",
 "#ef4444", "#facc15", "#facc15", "#ef4444", "#facc15"
-];
+);
 const startX = 420;
 const startY = 150;
 let idx = 0;
@@ -624,7 +624,7 @@ POCKET_R = 17.5;
 totalObjectBalls = 9;
 buildPockets();
 balls.push({ x: 185, y: 170, vx: 0, vy: 0, color: "#f8fafc", label: "White Cue", isCue: true, active: true, rollPhase: 0, sinkScale: 1 });
-const nineBallColors = [
+const nineBallColors = new Array(
 { col: "#facc15", num: "1" },
 { col: "#38bdf8", num: "2" },
 { col: "#ef4444", num: "3" },
@@ -634,14 +634,14 @@ const nineBallColors = [
 { col: "#22c55e", num: "6" },
 { col: "#92400e", num: "7" },
 { col: "#181b1e", num: "8", stroke: "#93a0a8" }
-];
-const diamondOffsets = [
+);
+const diamondOffsets = new Array(
 { c: 0, r: 0 },
 { c: 1, r: -0.5 }, { c: 1, r: 0.5 },
 { c: 2, r: -1.0 }, { c: 2, r: 0 }, { c: 2, r: 1.0 },
 { c: 3, r: -0.5 }, { c: 3, r: 0.5 },
 { c: 4, r: 0 }
-];
+);
 const startX = 465;
 const startY = 170;
 for (let i = 0; i < diamondOffsets.length; i++) {
@@ -1076,8 +1076,7 @@ const minX = RAIL + BALL_R;
 const maxX = canvas.width - RAIL - BALL_R;
 const minY = RAIL + BALL_R;
 const maxY = canvas.height - RAIL - BALL_R;
-const points = [{ x: rx, y: ry }];
-// Aim line shortens proportionally as you pull back to power up
+const points = new Array({ x: rx, y: ry });
 const maxDist = Math.max(24, 340 - (isPulling ? pullDistance * 1.85 : 0));
 const stepSize = 3;
 for (let d = 0; d < maxDist; d += stepSize) {
@@ -1131,19 +1130,17 @@ const ob = endPt.target;
 const nx = (ob.x - endPt.x) / (BALL_R * 2);
 const ny = (ob.y - endPt.y) / (BALL_R * 2);
 const tangentLen = 78;
-// Object ball post-impact path (green)
 ctx.strokeStyle = "rgba(100, 200, 85, 0.85)";
 ctx.lineWidth = 1.6;
 ctx.beginPath();
 ctx.moveTo(ob.x, ob.y);
 ctx.lineTo(ob.x + nx * tangentLen, ob.y + ny * tangentLen);
 ctx.stroke();
-// Cue ball 90-degree tangent deflection line (cyan)
 const cross = rvx * ny - rvy * nx;
 const sign = cross >= 0 ? 1 : -1;
 const tx = -ny * sign;
 const ty = nx * sign;
-ctx.setLineDash([3, 4]);
+ctx.setLineDash([3, 3]);
 ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
 ctx.lineWidth = 1.3;
 ctx.beginPath();
