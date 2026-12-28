@@ -42,8 +42,10 @@
 
     .header-row {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 0.75rem;
       margin-bottom: 1rem;
       padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-color);
@@ -61,14 +63,18 @@
       font-weight: 700;
     }
 
+    .table-stage {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
     canvas {
       display: block;
-      width: 100%;
-      height: 360px;
+      max-width: 100%;
       background: #111619;
       border: 2px solid #3a4349;
       border-radius: 10px;
-      margin-bottom: 1rem;
       cursor: crosshair;
     }
 
@@ -79,6 +85,8 @@
       align-items: center;
       gap: 0.75rem;
     }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
     button {
       background: var(--bg-input);
@@ -92,6 +100,7 @@
     }
     button:hover { border-color: var(--accent-orange); }
     button.primary { background: var(--accent-orange); color: #15191b; border-color: var(--accent-orange); font-weight: 700; }
+    button.active-mode { border-color: var(--accent-blue); color: var(--accent-blue); }
     .hint { font-size: 0.78rem; color: var(--text-muted); }
   </style>
 </head>
@@ -99,15 +108,21 @@
   <div class="container">
     <div class="card">
       <div class="header-row">
-        <div class="title-main">2D Elastic Pool &amp; Snooker Physics Sandbox</div>
-        <span class="badge" id="pocketBadge">POCKETED: 0 / 6</span>
+        <div class="title-main" id="tableTitle">2D Pool (Red &amp; Yellow) &amp; Snooker Sandbox</div>
+        <span class="badge" id="pocketBadge">POCKETED: 0 / 15</span>
       </div>
 
-      <canvas id="poolCanvas" width="720" height="360"></canvas>
+      <div class="table-stage">
+        <canvas id="poolCanvas" width="640" height="320"></canvas>
+      </div>
 
       <div class="controls-row">
-        <button type="button" class="primary" id="rackBtn">Re-Rack Triangle</button>
-        <span class="hint">Click and drag back from the white cue ball to aim &amp; shoot</span>
+        <div class="btn-group">
+          <button type="button" class="active-mode" id="modePoolBtn">UK Pool (Red &amp; Yellow)</button>
+          <button type="button" id="modeSnookerBtn">Full Snooker (Large Table)</button>
+          <button type="button" class="primary" id="rackBtn">Re-Rack Table</button>
+        </div>
+        <span class="hint">Drag back from white cue ball to aim &amp; shoot</span>
       </div>
     </div>
   </div>
@@ -116,52 +131,123 @@
     const canvas = document.getElementById("poolCanvas");
     const ctx = canvas.getContext("2d");
     const pocketBadge = document.getElementById("pocketBadge");
+    const modePoolBtn = document.getElementById("modePoolBtn");
+    const modeSnookerBtn = document.getElementById("modeSnookerBtn");
 
-    const RAIL = 22;
-    const BALL_R = 11;
-    const FRICTION = 0.986;
-    const POCKETS = [
-      { x: RAIL, y: RAIL },
-      { x: canvas.width / 2, y: RAIL - 2 },
-      { x: canvas.width - RAIL, y: RAIL },
-      { x: RAIL, y: canvas.height - RAIL },
-      { x: canvas.width / 2, y: canvas.height - RAIL + 2 },
-      { x: canvas.width - RAIL, y: canvas.height - RAIL }
-    ];
+    let currentMode = "pool";
+    let RAIL = 20;
+    let BALL_R = 10;
+    const FRICTION = 0.987;
 
-    let balls = [];
+    let POCKETS = new Array();
+    let balls = new Array();
     let pocketedCount = 0;
+    let totalObjectBalls = 15;
     let isAiming = false;
     let mouseX = 0;
     let mouseY = 0;
 
-    function rackBalls() {
+    function buildPockets() {
+      const w = canvas.width;
+      const h = canvas.height;
+      POCKETS = new Array(
+        { x: RAIL, y: RAIL },
+        { x: w / 2, y: RAIL - 2 },
+        { x: w - RAIL, y: RAIL },
+        { x: RAIL, y: h - RAIL },
+        { x: w / 2, y: h - RAIL + 2 },
+        { x: w - RAIL, y: h - RAIL }
+      );
+    }
+
+    function rackTable() {
       pocketedCount = 0;
-      pocketBadge.textContent = "POCKETED: 0 / 6";
-      balls = [
-        { x: 190, y: canvas.height / 2, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true }
-      ];
-      const colors = ["#ff7b29", "#38bdf8", "#64c855", "#facc15", "#ef4444", "#a855f7"];
-      const startX = 490;
-      const startY = canvas.height / 2;
-      let idx = 0;
-      for (let col = 0; col < 3; col++) {
-        for (let row = 0; row <= col; row++) {
-          balls.push({
-            x: startX + col * (BALL_R * 1.85),
-            y: startY + (row - col * 0.5) * (BALL_R * 2.08),
-            vx: 0,
-            vy: 0,
-            color: colors[idx % colors.length],
-            isCue: false,
-            active: true
-          });
-          idx++;
+      balls = new Array();
+
+      if (currentMode === "pool") {
+        // Smaller UK 8-Ball Pool Table (Red, Yellow, and Black)
+        canvas.width = 640;
+        canvas.height = 320;
+        RAIL = 20;
+        BALL_R = 10;
+        totalObjectBalls = 15;
+        buildPockets();
+
+        balls.push({ x: 170, y: 160, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true });
+
+        // Standard UK Red & Yellow 15-ball triangle pattern
+        const pattern = new Array(
+          "#ef4444",
+          "#facc15", "#ef4444",
+          "#ef4444", "#111315", "#facc15",
+          "#facc15", "#ef4444", "#facc15", "#ef4444",
+          "#ef4444", "#facc15", "#facc15", "#ef4444", "#facc15"
+        );
+
+        const startX = 445;
+        const startY = 160;
+        let idx = 0;
+        for (let col = 0; col < 5; col++) {
+          for (let row = 0; row <= col; row++) {
+            balls.push({
+              x: startX + col * (BALL_R * 1.82),
+              y: startY + (row - col * 0.5) * (BALL_R * 2.08),
+              vx: 0,
+              vy: 0,
+              color: pattern[idx],
+              stroke: pattern[idx] === "#111315" ? "#93a0a8" : null,
+              isCue: false,
+              active: true
+            });
+            idx++;
+          }
+        }
+      } else {
+        // Larger Full Snooker Table (15 Reds + 6 Colors)
+        canvas.width = 720;
+        canvas.height = 380;
+        RAIL = 22;
+        BALL_R = 8.5;
+        totalObjectBalls = 21;
+        buildPockets();
+
+        const baulkX = 165;
+        const midY = 190;
+        balls.push({ x: baulkX - 18, y: midY + 24, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true });
+
+        // Baulk colors: Green (top), Brown (middle), Yellow (bottom)
+        balls.push({ x: baulkX, y: midY - 48, vx: 0, vy: 0, color: "#22c55e", isCue: false, active: true });
+        balls.push({ x: baulkX, y: midY, vx: 0, vy: 0, color: "#92400e", isCue: false, active: true });
+        balls.push({ x: baulkX, y: midY + 48, vx: 0, vy: 0, color: "#facc15", isCue: false, active: true });
+
+        // Blue (center), Pink (pyramid apex), Black (top spot)
+        balls.push({ x: 360, y: midY, vx: 0, vy: 0, color: "#38bdf8", isCue: false, active: true });
+        balls.push({ x: 515, y: midY, vx: 0, vy: 0, color: "#f472b6", isCue: false, active: true });
+        balls.push({ x: 645, y: midY, vx: 0, vy: 0, color: "#111315", stroke: "#93a0a8", isCue: false, active: true });
+
+        // 15 Snooker Reds behind Pink
+        const redStartX = 536;
+        for (let col = 0; col < 5; col++) {
+          for (let row = 0; row <= col; row++) {
+            balls.push({
+              x: redStartX + col * (BALL_R * 1.82),
+              y: midY + (row - col * 0.5) * (BALL_R * 2.08),
+              vx: 0,
+              vy: 0,
+              color: "#ef4444",
+              isCue: false,
+              active: true
+            });
+          }
         }
       }
+
+      pocketBadge.textContent = "POCKETED: 0 / " + totalObjectBalls;
     }
 
     function stepPhysics() {
+      const pocketRadius = currentMode === "snooker" ? 14 : 16;
+
       for (let i = 0; i < balls.length; i++) {
         const b = balls[i];
         if (!b.active) continue;
@@ -175,30 +261,27 @@
           b.vy = 0;
         }
 
-        // Pocket detection
         for (let p = 0; p < POCKETS.length; p++) {
-          if (Math.hypot(b.x - POCKETS[p].x, b.y - POCKETS[p].y) < 18) {
+          if (Math.hypot(b.x - POCKETS[p].x, b.y - POCKETS[p].y) < pocketRadius) {
             if (b.isCue) {
-              b.x = 190;
+              b.x = currentMode === "pool" ? 170 : 147;
               b.y = canvas.height / 2;
               b.vx = 0;
               b.vy = 0;
             } else {
               b.active = false;
               pocketedCount++;
-              pocketBadge.textContent = "POCKETED: " + pocketedCount + " / 6";
+              pocketBadge.textContent = "POCKETED: " + pocketedCount + " / " + totalObjectBalls;
             }
           }
         }
 
-        // Rail rebounds
         if (b.x - BALL_R < RAIL) { b.x = RAIL + BALL_R; b.vx = -b.vx * 0.88; }
         if (b.x + BALL_R > canvas.width - RAIL) { b.x = canvas.width - RAIL - BALL_R; b.vx = -b.vx * 0.88; }
         if (b.y - BALL_R < RAIL) { b.y = RAIL + BALL_R; b.vy = -b.vy * 0.88; }
         if (b.y + BALL_R > canvas.height - RAIL) { b.y = canvas.height - RAIL - BALL_R; b.vy = -b.vy * 0.88; }
       }
 
-      // Elastic ball-to-ball collisions
       for (let i = 0; i < balls.length; i++) {
         for (let j = i + 1; j < balls.length; j++) {
           const a = balls[i];
@@ -219,104 +302,119 @@
             const dvx = b.vx - a.vx;
             const dvy = b.vy - a.vy;
             const impact = dvx * nx + dvy * ny;
-            if (impact < 0) {
-              a.vx += nx * impact;
-              a.vy += ny * impact;
-              b.vx -= nx * impact;
-              b.vy -= ny * impact;
-            }
-          }
-        }
-      }
-    }
-
-    function draw() {
-      requestAnimationFrame(draw);
-      stepPhysics();
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Felt playfield border & center spot
-      ctx.strokeStyle = "#273036";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(RAIL, RAIL, canvas.width - RAIL * 2, canvas.height - RAIL * 2);
-
-      // Draw 6 pockets
-      POCKETS.forEach((p) => {
-        ctx.fillStyle = "#080a0c";
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#32393e";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      });
-
-      // Aiming vector guide
-      const cue = balls[0];
-      if (isAiming && cue && cue.active) {
-        const dx = cue.x - mouseX;
-        const dy = cue.y - mouseY;
-        const pull = Math.min(180, Math.hypot(dx, dy));
-        const angle = Math.atan2(dy, dx);
-
-        ctx.save();
-        ctx.setLineDash([5, 5]);
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cue.x, cue.y);
-        ctx.lineTo(cue.x + Math.cos(angle) * (pull * 1.4), cue.y + Math.sin(angle) * (pull * 1.4));
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Draw balls
-      balls.forEach((b) => {
-        if (!b.active) return;
-        ctx.save();
-        ctx.fillStyle = b.color;
-        ctx.shadowBlur = b.isCue ? 10 : 6;
-        ctx.shadowColor = b.color;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      });
-    }
-
-    canvas.addEventListener("mousedown", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-      const cue = balls[0];
-      if (cue && Math.hypot(cue.vx, cue.vy) < 0.05 && Math.hypot(mouseX - cue.x, mouseY - cue.y) < 35) {
-        isAiming = true;
-      }
-    });
-
-    window.addEventListener("mousemove", (e) => {
-      if (!isAiming) return;
-      const rect = canvas.getBoundingClientRect();
-      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    });
-
-    window.addEventListener("mouseup", () => {
-      if (!isAiming) return;
-      isAiming = false;
-      const cue = balls[0];
-      const dx = cue.x - mouseX;
-      const dy = cue.y - mouseY;
-      const power = Math.min(18, Math.hypot(dx, dy) * 0.11);
-      const angle = Math.atan2(dy, dx);
-      cue.vx = Math.cos(angle) * power;
-      cue.vy = Math.sin(angle) * power;
-    });
-
-    document.getElementById("rackBtn").addEventListener("click", rackBalls);
-    rackBalls();
-    requestAnimationFrame(draw);
+if (impact < 0) {
+a.vx += nx * impact;
+a.vy += ny * impact;
+b.vx -= nx * impact;
+b.vy -= ny * impact;
+}
+}
+}
+}
+}
+function draw() {
+requestAnimationFrame(draw);
+stepPhysics();
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+// Cushion border & baulk line markings
+ctx.strokeStyle = "#273036";
+ctx.lineWidth = 2;
+ctx.strokeRect(RAIL, RAIL, canvas.width - RAIL * 2, canvas.height - RAIL * 2);
+if (currentMode === "snooker") {
+ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.moveTo(165, RAIL);
+ctx.lineTo(165, canvas.height - RAIL);
+ctx.stroke();
+ctx.beginPath();
+ctx.arc(165, 190, 48, Math.PI * 0.5, Math.PI * 1.5);
+ctx.stroke();
+}
+const pocketDrawR = currentMode === "snooker" ? 13 : 15;
+POCKETS.forEach((p) => {
+ctx.fillStyle = "#080a0c";
+ctx.beginPath();
+ctx.arc(p.x, p.y, pocketDrawR, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = "#32393e";
+ctx.lineWidth = 1.5;
+ctx.stroke();
+});
+const cue = balls[0];
+if (isAiming && cue && cue.active) {
+const dx = cue.x - mouseX;
+const dy = cue.y - mouseY;
+const pull = Math.min(180, Math.hypot(dx, dy));
+const angle = Math.atan2(dy, dx);
+ctx.save();
+ctx.setLineDash(new Array(5, 5));
+ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+ctx.lineWidth = 1.5;
+ctx.beginPath();
+ctx.moveTo(cue.x, cue.y);
+ctx.lineTo(cue.x + Math.cos(angle) * (pull * 1.4), cue.y + Math.sin(angle) * (pull * 1.4));
+ctx.stroke();
+ctx.restore();
+}
+balls.forEach((b) => {
+if (!b.active) return;
+ctx.save();
+ctx.fillStyle = b.color;
+ctx.shadowBlur = b.isCue ? 10 : 5;
+ctx.shadowColor = b.stroke || b.color;
+ctx.beginPath();
+ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
+ctx.fill();
+if (b.stroke) {
+ctx.strokeStyle = b.stroke;
+ctx.lineWidth = 1.2;
+ctx.stroke();
+}
+ctx.restore();
+});
+}
+canvas.addEventListener("mousedown", (e) => {
+const rect = canvas.getBoundingClientRect();
+mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+const cue = balls[0];
+if (cue && Math.hypot(cue.vx, cue.vy) < 0.05 && Math.hypot(mouseX - cue.x, mouseY - cue.y) < 35) {
+isAiming = true;
+}
+});
+window.addEventListener("mousemove", (e) => {
+if (!isAiming) return;
+const rect = canvas.getBoundingClientRect();
+mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+});
+window.addEventListener("mouseup", () => {
+if (!isAiming) return;
+isAiming = false;
+const cue = balls[0];
+const dx = cue.x - mouseX;
+const dy = cue.y - mouseY;
+const power = Math.min(18, Math.hypot(dx, dy) * 0.11);
+const angle = Math.atan2(dy, dx);
+cue.vx = Math.cos(angle) * power;
+cue.vy = Math.sin(angle) * power;
+});
+modePoolBtn.addEventListener("click", () => {
+currentMode = "pool";
+modePoolBtn.classList.add("active-mode");
+modeSnookerBtn.classList.remove("active-mode");
+rackTable();
+});
+modeSnookerBtn.addEventListener("click", () => {
+currentMode = "snooker";
+modeSnookerBtn.classList.add("active-mode");
+modePoolBtn.classList.remove("active-mode");
+rackTable();
+});
+document.getElementById("rackBtn").addEventListener("click", rackTable);
+rackTable();
+requestAnimationFrame(draw);
   </script>
 </body>
 </html>
