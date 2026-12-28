@@ -52,15 +52,41 @@
     }
 
     .title-main { font-size: 1.05rem; font-weight: 700; }
+
+    .header-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
     .badge {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       background: var(--bg-input);
       color: var(--accent-blue);
       border: 1px solid var(--border-color);
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .turn-pill {
+      font-size: 0.8rem;
+      background: #14181a;
+      color: var(--accent-orange);
+      border: 1px solid var(--accent-orange);
       padding: 0.25rem 0.7rem;
       border-radius: 6px;
       font-family: var(--font-mono);
       font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .turn-pill.p2 {
+      color: var(--accent-green);
+      border-color: var(--accent-green);
     }
 
     .table-stage {
@@ -161,7 +187,10 @@
     <div class="card">
       <div class="header-row">
         <div class="title-main" id="tableTitle">GB Pool • US 9-Ball • Carom • Russian Pyramid • Snooker</div>
-        <span class="badge" id="pocketBadge">POCKETED: 0 / 15</span>
+        <div class="header-badges">
+          <button type="button" class="turn-pill" id="turnBtn" title="Tap to switch active player (shared cue)">P1: 0 | P2: 0 [TURN: P1]</button>
+          <span class="badge" id="pocketBadge">POCKETED: 0 / 15</span>
+        </div>
       </div>
 
       <div class="table-stage">
@@ -190,9 +219,9 @@
 
       <div class="rules-panel">
         <div>
-          <div class="rules-title" id="rulesHeading">GB 8-Ball Pool Rules</div>
+          <div class="rules-title" id="rulesHeading">GB 8-Ball Pool Rules (50.8mm)</div>
           <div id="rulesBody" style="color:var(--text-muted);">
-            Clear all 7 of your color group (Reds or Yellows) before potting the Black 8-ball into any pocket. Potting the white cue ball awards Ball in Hand.
+            Pot all 7 balls of your assigned color group (Reds or Yellows), then pot the Black 8-ball. Scratching the white cue ball grants Ball in Hand behind the baulk line.
           </div>
         </div>
         <div>
@@ -200,7 +229,7 @@
           <div class="telemetry-list" id="telemetryLog">
             First Contact: None<br />
             Cushion Touches: 0<br />
-            Shot Proficiency: Ready
+            Proficiency: Ready
           </div>
         </div>
       </div>
@@ -211,6 +240,7 @@
     const canvas = document.getElementById("poolCanvas");
     const ctx = canvas.getContext("2d");
     const pocketBadge = document.getElementById("pocketBadge");
+    const turnBtn = document.getElementById("turnBtn");
     const rulesHeading = document.getElementById("rulesHeading");
     const rulesBody = document.getElementById("rulesBody");
     const telemetryLog = document.getElementById("telemetryLog");
@@ -251,53 +281,95 @@
       }
     };
 
-    let currentMode = "gb";
-    let RAIL = 22;
-    let BALL_R = 8.2;
-    let POCKET_R = 14.0;
-    const FRICTION = 0.987;
+    // Web Audio Ball-Click & Cushion-Thud Synthesizers
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
 
-    let POCKETS = new Array();
-    let balls = new Array();
-    let pocketedCount = 0;
-    let totalObjectBalls = 15;
-    let snookerScore = 0;
-    let caromScore = 0;
+    function playBallClick(impactSpeed) {
+      ensureAudio();
+      const vol = Math.min(0.28, Math.max(0.02, impactSpeed * 0.022));
+      const now = audioCtx.currentTime;
 
-    // Shot telemetry & proficiency sensor
-    let shotCushions = 0;
-    let firstTouchLabel = "None";
-    let caromHits = new Set();
-    let proficiencyNote = "Ready";
-
-    // Fluid aiming, force pull-back, and Ball-in-Hand state
-    let mouseX = 360;
-    let mouseY = 150;
-    let isPulling = false;
-    let pullStartX = 0;
-    let pullStartY = 0;
-    let pullDistance = 0;
-    let aimAngle = 0;
-    let ballInHand = false;
-
-    // Spin state: spinX (-1 left .. +1 right English), spinY (-1 top/follow .. +1 back/draw)
-    let spinX = 0;
-    let spinY = 0;
-
-    const SNOOKER_SPOTS = new Array(
-      { name: "Black",  points: 7, x: 662, y: 190 },
-      { name: "Pink",   points: 6, x: 528, y: 190 },
-      { name: "Blue",   points: 5, x: 370, y: 190 },
-      { name: "Brown",  points: 4, x: 168, y: 190 },
-      { name: "Green",  points: 3, x: 168, y: 142 },
-      { name: "Yellow", points: 2, x: 168, y: 238 }
-    );
-
-    function bakeBallSprite(b, radius) {
-      const size = Math.ceil(radius * 4);
-      const tex = document.createElement("canvas");
-      tex.width = size;
-      tex.height = size;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+osc.type = "sine";
+osc.frequency.setValueAtTime(2150 + Math.random() * 220, now);
+osc.frequency.exponentialRampToValueAtTime(680, now + 0.024);
+gain.gain.setValueAtTime(vol, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now);
+osc.stop(now + 0.03);
+}
+function playCushionThud(wallSpeed) {
+ensureAudio();
+const vol = Math.min(0.24, Math.max(0.015, wallSpeed * 0.018));
+const now = audioCtx.currentTime;
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = "triangle";
+osc.frequency.setValueAtTime(165, now);
+osc.frequency.exponentialRampToValueAtTime(52, now + 0.065);
+gain.gain.setValueAtTime(vol, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now);
+osc.stop(now + 0.075);
+}
+let currentMode = "gb";
+let RAIL = 22;
+let BALL_R = 8.2;
+let POCKET_R = 14.2;
+const FRICTION = 0.987;
+let POCKETS = new Array();
+let balls = new Array();
+let pocketedCount = 0;
+let totalObjectBalls = 15;
+// Two-player shared-cue state
+let activePlayer = 1;
+let p1Score = 0;
+let p2Score = 0;
+let shotInProgress = false;
+let pottedThisTurn = false;
+let fouledThisTurn = false;
+// Shot telemetry & proficiency sensor
+let shotCushions = 0;
+let firstTouchLabel = "None";
+let caromHits = new Set();
+let proficiencyNote = "Ready";
+// Fluid aiming, force pull-back, and Ball-in-Hand state
+let mouseX = 360;
+let mouseY = 150;
+let isPulling = false;
+let pullStartX = 0;
+let pullStartY = 0;
+let pullDistance = 0;
+let aimAngle = 0;
+let ballInHand = false;
+// Spin state: spinX (-1 left .. +1 right English), spinY (-1 top/follow .. +1 back/draw)
+let spinX = 0;
+let spinY = 0;
+const SNOOKER_SPOTS = new Array(
+{ name: "Black",  points: 7, x: 662, y: 190 },
+{ name: "Pink",   points: 6, x: 528, y: 190 },
+{ name: "Blue",   points: 5, x: 370, y: 190 },
+{ name: "Brown",  points: 4, x: 168, y: 190 },
+{ name: "Green",  points: 3, x: 168, y: 142 },
+{ name: "Yellow", points: 2, x: 168, y: 238 }
+);
+function bakeBallSprite(b, radius) {
+const size = Math.ceil(radius * 4);
+const tex = document.createElement("canvas");
+tex.width = size;
+tex.height = size;
 const tCtx = tex.getContext("2d");
 const cx = size / 2;
 const cy = size / 2;
@@ -306,8 +378,8 @@ tCtx.fillStyle = b.color;
 tCtx.beginPath();
 tCtx.arc(cx, cy, r, 0, Math.PI * 2);
 tCtx.fill();
-// Soft natural sphere shading
-tCtx.fillStyle = "rgba(255, 255, 255, 0.20)";
+// Soft natural sphere specular highlight
+tCtx.fillStyle = "rgba(255, 255, 255, 0.22)";
 tCtx.beginPath();
 tCtx.arc(cx - r * 0.28, cy - r * 0.28, r * 0.30, 0, Math.PI * 2);
 tCtx.fill();
@@ -378,20 +450,33 @@ spinY = py / maxR;
 drawSpinPad();
 });
 drawSpinPad();
+function switchPlayerTurn(manual) {
+activePlayer = activePlayer === 1 ? 2 : 1;
+turnBtn.classList.toggle("p2", activePlayer === 2);
+if (manual) {
+proficiencyNote = "Switched to Player " + activePlayer;
+}
+updateStatusBadge();
+}
+turnBtn.addEventListener("click", () => {
+if (!allBallsStopped()) return;
+switchPlayerTurn(true);
+});
 function updateTelemetry() {
 telemetryLog.innerHTML =
-"First Contact: " + firstTouchLabel + "
+"Active Player: Player " + activePlayer + " (Shared Cue)
 " +
-"Cushion Touches: " + shotCushions + "
+"First Contact: " + firstTouchLabel + " | Cushions: " + shotCushions + "
 " +
 "Proficiency: " + proficiencyNote;
 }
 function updateStatusBadge() {
+turnBtn.textContent = "P1: " + p1Score + " | P2: " + p2Score + " [TURN: P" + activePlayer + "]";
 if (currentMode === "snooker") {
 const redsLeft = balls.filter((b) => b.active && b.isRed).length;
-pocketBadge.textContent = "SCORE: " + snookerScore + " • REDS: " + redsLeft;
+pocketBadge.textContent = "REDS LEFT: " + redsLeft;
 } else if (currentMode === "carom") {
-pocketBadge.textContent = "CAROM PTS: " + caromScore + " • CUSHIONS: " + shotCushions;
+pocketBadge.textContent = "CUSHIONS: " + shotCushions + " • HITS: " + caromHits.size + "/2";
 } else {
 pocketBadge.textContent = "POCKETED: " + pocketedCount + " / " + totalObjectBalls;
 }
@@ -432,21 +517,25 @@ return;
 }
 const w = canvas.width;
 const h = canvas.height;
-// Corner pockets sit slightly recessed into the rounded corner jaws
 const cOff = RAIL + 1;
 POCKETS = new Array(
-{ x: cOff, y: cOff, isCorner: true },
-{ x: w / 2, y: RAIL - 3, isCorner: false },
-{ x: w - cOff, y: cOff, isCorner: true },
-{ x: cOff, y: h - cOff, isCorner: true },
-{ x: w / 2, y: h - RAIL + 3, isCorner: false },
-{ x: w - cOff, y: h - cOff, isCorner: true }
+{ x: cOff, y: cOff },
+{ x: w / 2, y: RAIL - 3 },
+{ x: w - cOff, y: cOff },
+{ x: cOff, y: h - cOff },
+{ x: w / 2, y: h - RAIL + 3 },
+{ x: w - cOff, y: h - cOff }
 );
 }
 function rackTable() {
 pocketedCount = 0;
-snookerScore = 0;
-caromScore = 0;
+p1Score = 0;
+p2Score = 0;
+activePlayer = 1;
+turnBtn.classList.remove("p2");
+shotInProgress = false;
+pottedThisTurn = false;
+fouledThisTurn = false;
 shotCushions = 0;
 firstTouchLabel = "None";
 proficiencyNote = "Ready";
@@ -618,11 +707,19 @@ if (balls[i].active && (Math.hypot(balls[i].vx, balls[i].vy) > 0.04 || balls[i].
 }
 return true;
 }
+function awardPoints(pts) {
+if (activePlayer === 1) p1Score += pts;
+else p2Score += pts;
+}
 function handlePocketDrop(b) {
 b.sinking = false;
 b.sinkScale = 1;
 if (b.isCue) {
-if (currentMode === "snooker") snookerScore = Math.max(0, snookerScore - 4);
+fouledThisTurn = true;
+if (currentMode === "snooker") {
+if (activePlayer === 1) p2Score += 4;
+else p1Score += 4;
+}
 b.x = currentMode === "gb" ? 160 : (currentMode === "snooker" ? 150 : 185);
 b.y = canvas.height / 2;
 b.vx = 0;
@@ -631,11 +728,13 @@ b.spinFollow = 0;
 b.spinEnglish = 0;
 ballInHand = true;
 ballInHandBtn.classList.add("active-mode");
-proficiencyNote = "Foul: Cue Scratch (Ball in Hand)";
+proficiencyNote = "Foul: P" + activePlayer + " Scratch (Ball in Hand)";
 updateStatusBadge();
 } else if (currentMode === "snooker") {
-snookerScore += b.points || 1;
-proficiencyNote = "Potted " + b.label + " (+" + (b.points || 1) + ")";
+const pts = b.points || 1;
+awardPoints(pts);
+pottedThisTurn = true;
+proficiencyNote = "P" + activePlayer + " Potted " + b.label + " (+" + pts + ")";
 if (b.isRed) {
 b.active = false;
 pocketedCount++;
@@ -648,7 +747,9 @@ updateStatusBadge();
 } else {
 b.active = false;
 pocketedCount++;
-proficiencyNote = "Clean Pot: " + b.label;
+awardPoints(1);
+pottedThisTurn = true;
+proficiencyNote = "P" + activePlayer + " Clean Pot: " + b.label;
 updateStatusBadge();
 }
 }
@@ -656,12 +757,10 @@ function stepPhysics() {
 for (let i = 0; i < balls.length; i++) {
 const b = balls[i];
 if (!b.active) continue;
-// Gravity spiral funnel when ball drops into a curved pocket hollow
 if (b.sinking && b.targetPocket) {
 const dx = b.targetPocket.x - b.x;
 const dy = b.targetPocket.y - b.y;
 const dist = Math.hypot(dx, dy);
-// Tangential swirl + inward radial gravity pull
 b.vx = b.vx * 0.72 + (dx * 0.24 - dy * 0.14);
 b.vy = b.vy * 0.72 + (dy * 0.24 + dx * 0.14);
 b.x += b.vx;
@@ -675,12 +774,10 @@ continue;
 const speed = Math.hypot(b.vx, b.vy);
 b.x += b.vx;
 b.y += b.vy;
-// Directional forward surface roll along velocity heading
 if (speed > 0.02) {
 b.moveHeading = Math.atan2(b.vy, b.vx);
 b.rollPhase = (b.rollPhase || 0) + (speed / BALL_R) * 0.55;
 }
-// Apply residual Topspin (follow) / Backspin (draw) axial torque on cue ball
 if (b.isCue && Math.abs(b.spinFollow || 0) > 0.01) {
 b.vx += b.shotDirX * b.spinFollow * 0.09;
 b.vy += b.shotDirY * b.spinFollow * 0.09;
@@ -694,7 +791,6 @@ b.vy = 0;
 b.spinFollow = 0;
 b.spinEnglish = 0;
 }
-// Curved pocket jaw funnel & hollow gravity capture
 let nearPocket = false;
 for (let p = 0; p < POCKETS.length; p++) {
 const pk = POCKETS[p];
@@ -704,51 +800,58 @@ nearPocket = true;
 if (pDist < POCKET_R * 0.88) {
 b.sinking = true;
 b.targetPocket = pk;
+playCushionThud(4.0);
 break;
 } else {
-// Jaw lip gravity curve pulling the ball into the pocket throat
 b.vx += ((pk.x - b.x) / pDist) * 0.35;
 b.vy += ((pk.y - b.y) / pDist) * 0.35;
 }
 }
 }
 if (b.sinking) continue;
-// Cushion rebounds (allowing balls to enter pocket mouths without bouncing off hidden corners)
 let hitRail = false;
+let wallImpactSpeed = 0;
 const eng = b.isCue ? (b.spinEnglish || 0) : 0;
 if (!nearPocket) {
 if (b.x - BALL_R < RAIL) {
+wallImpactSpeed = Math.abs(b.vx);
 b.x = RAIL + BALL_R;
 b.vx = -b.vx * 0.88;
 b.vy += eng * Math.abs(b.vx) * 0.28;
 hitRail = true;
 }
 if (b.x + BALL_R > canvas.width - RAIL) {
+wallImpactSpeed = Math.abs(b.vx);
 b.x = canvas.width - RAIL - BALL_R;
 b.vx = -b.vx * 0.88;
 b.vy -= eng * Math.abs(b.vx) * 0.28;
 hitRail = true;
 }
 if (b.y - BALL_R < RAIL) {
+wallImpactSpeed = Math.abs(b.vy);
 b.y = RAIL + BALL_R;
 b.vy = -b.vy * 0.88;
 b.vx -= eng * Math.abs(b.vy) * 0.28;
 hitRail = true;
 }
 if (b.y + BALL_R > canvas.height - RAIL) {
+wallImpactSpeed = Math.abs(b.vy);
 b.y = canvas.height - RAIL - BALL_R;
 b.vy = -b.vy * 0.88;
 b.vx += eng * Math.abs(b.vy) * 0.28;
 hitRail = true;
 }
 }
-if (hitRail && b.isCue) {
+if (hitRail) {
+playCushionThud(wallImpactSpeed);
+if (b.isCue) {
 b.spinEnglish *= 0.55;
 shotCushions++;
 updateStatusBadge();
 }
 }
-// Elastic ball-to-ball collisions
+}
+// Elastic ball-to-ball collisions + Web Audio ball click
 for (let i = 0; i < balls.length; i++) {
 for (let j = i + 1; j < balls.length; j++) {
 const a = balls[i];
@@ -769,11 +872,11 @@ const dvx = b.vx - a.vx;
 const dvy = b.vy - a.vy;
 const impact = dvx * nx + dvy * ny;
 if (impact < 0) {
+playBallClick(Math.abs(impact));
 a.vx += nx * impact;
 a.vy += ny * impact;
 b.vx -= nx * impact;
 b.vy -= ny * impact;
-// Record first touch & apply genuine Backspin (draw) / Topspin (follow) on cue ball
 if (a.isCue) {
 if (firstTouchLabel === "None") firstTouchLabel = b.label || "Object Ball";
 const fSpin = a.spinFollow || 0;
@@ -782,9 +885,10 @@ a.vy += a.shotDirY * fSpin * Math.abs(impact) * 0.85;
 a.spinFollow *= 0.15;
 if (currentMode === "carom" && b.id) {
 caromHits.add(b.id);
-if (caromHits.size === 2 && shotCushions >= 3) {
-caromScore++;
-proficiencyNote = "Valid 3-Cushion Carom (+1)!";
+if (caromHits.size === 2 && shotCushions >= 3 && !pottedThisTurn) {
+awardPoints(1);
+pottedThisTurn = true;
+proficiencyNote = "P" + activePlayer + " 3-Cushion Carom (+1)!";
 }
 }
 updateStatusBadge();
@@ -796,15 +900,28 @@ b.vy += b.shotDirY * fSpin * Math.abs(impact) * 0.85;
 b.spinFollow *= 0.15;
 if (currentMode === "carom" && a.id) {
 caromHits.add(a.id);
-if (caromHits.size === 2 && shotCushions >= 3) {
-caromScore++;
-proficiencyNote = "Valid 3-Cushion Carom (+1)!";
+if (caromHits.size === 2 && shotCushions >= 3 && !pottedThisTurn) {
+awardPoints(1);
+pottedThisTurn = true;
+proficiencyNote = "P" + activePlayer + " 3-Cushion Carom (+1)!";
 }
 }
 updateStatusBadge();
 }
 }
 }
+}
+}
+// Check end of shot for automatic 2-player turn handoff
+if (shotInProgress && allBallsStopped()) {
+shotInProgress = false;
+if (fouledThisTurn || !pottedThisTurn) {
+switchPlayerTurn(false);
+proficiencyNote = fouledThisTurn ? "Foul • Turn: Player " + activePlayer : "No Pot • Turn: Player " + activePlayer;
+updateStatusBadge();
+} else {
+proficiencyNote = "P" + activePlayer + " Continues Break!";
+updateTelemetry();
 }
 }
 }
@@ -827,7 +944,7 @@ ctx.lineTo(x2, y2);
 ctx.stroke();
 const buttX = cue.x - cos * (tipGap + cueLen * 0.58);
 const buttY = cue.y - sin * (tipGap + cueLen * 0.58);
-ctx.strokeStyle = "#ff7b29";
+ctx.strokeStyle = activePlayer === 1 ? "#ff7b29" : "#64c855";
 ctx.lineWidth = 6.0;
 ctx.beginPath();
 ctx.moveTo(buttX, buttY);
@@ -842,7 +959,6 @@ ctx.restore();
 function drawTableMarkings() {
 const w = canvas.width;
 const h = canvas.height;
-// Felt baulk / head-string lines & spots
 ctx.save();
 ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
 ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
@@ -863,13 +979,11 @@ ctx.beginPath();
 ctx.moveTo(headX, RAIL);
 ctx.lineTo(headX, h - RAIL);
 ctx.stroke();
-// Foot spot & center spot
 ctx.beginPath();
 ctx.arc(w / 2, h / 2, 2.5, 0, Math.PI * 2);
 ctx.arc(currentMode === "us" ? 465 : 485, h / 2, 2.5, 0, Math.PI * 2);
 ctx.fill();
 } else if (currentMode === "carom") {
-// Carom diamond rail sights & 3 break spots
 for (let d = 1; d <= 7; d++) {
 const dx = RAIL + ((w - RAIL * 2) * d) / 8;
 ctx.fillRect(dx - 1.5, RAIL * 0.42, 3, 3);
@@ -882,7 +996,6 @@ ctx.arc(500, h / 2, 2.2, 0, Math.PI * 2);
 ctx.fill();
 }
 ctx.restore();
-// Rounded cushion rails & curved pocket jaw bevels
 ctx.save();
 ctx.strokeStyle = "#2e373d";
 ctx.lineWidth = 2.5;
@@ -890,14 +1003,12 @@ ctx.beginPath();
 ctx.roundRect(RAIL, RAIL, w - RAIL * 2, h - RAIL * 2, 14);
 ctx.stroke();
 ctx.restore();
-// Curved pocket hollows
 POCKETS.forEach((p) => {
 ctx.save();
 ctx.fillStyle = "#07090b";
 ctx.beginPath();
 ctx.arc(p.x, p.y, POCKET_R, 0, Math.PI * 2);
 ctx.fill();
-// Beveled leather/slate pocket rim curve
 ctx.strokeStyle = "#454f56";
 ctx.lineWidth = 1.8;
 ctx.beginPath();
@@ -913,7 +1024,6 @@ ctx.clearRect(0, 0, canvas.width, canvas.height);
 drawTableMarkings();
 const cue = balls[0];
 const readyToShoot = cue && cue.active && allBallsStopped() && !ballInHand;
-// Ball-in-Hand placement ghost ring
 if (ballInHand && cue) {
 ctx.save();
 ctx.setLineDash([4, 4]);
@@ -924,7 +1034,6 @@ ctx.arc(cue.x, cue.y, BALL_R + 4, 0, Math.PI * 2);
 ctx.stroke();
 ctx.restore();
 }
-// Fluid free-aiming & cushion bank-shot guide
 if (readyToShoot) {
 if (!isPulling) {
 aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
@@ -988,14 +1097,12 @@ ctx.stroke();
 ctx.restore();
 drawCueStick(cue, aimAngle, isPulling ? pullDistance : 0);
 }
-// Render balls with directional rolling number sprites & pocket-drop scale
 balls.forEach((b) => {
 if (!b.active || !b.sprite) return;
 const sc = b.sinkScale || 1;
 const drawR = BALL_R * sc;
 ctx.save();
 ctx.translate(b.x, b.y);
-// Align number orientation along travel heading + forward roll phase
 const heading = b.moveHeading || 0;
 const rollOffset = Math.sin(b.rollPhase || 0) * 0.45;
 ctx.rotate(heading + rollOffset);
@@ -1042,14 +1149,13 @@ mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
 mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
 const cue = balls[0];
 if (!cue || !cue.active || !allBallsStopped()) return;
-// Drop Ball in Hand if currently holding cue ball
 if (ballInHand) {
 if (canPlaceCueAt(mouseX, mouseY)) {
 cue.x = mouseX;
 cue.y = mouseY;
 ballInHand = false;
 ballInHandBtn.classList.remove("active-mode");
-proficiencyNote = "Cue Ball Placed";
+proficiencyNote = "P" + activePlayer + " Placed Cue Ball";
 updateTelemetry();
 }
 return;
@@ -1068,19 +1174,20 @@ const power = Math.min(18, pullDistance * 0.115);
 if (cue && cue.active && power > 0.6) {
 const dirX = Math.cos(aimAngle);
 const dirY = Math.sin(aimAngle);
-// Reset shot telemetry
+shotInProgress = true;
+pottedThisTurn = false;
+fouledThisTurn = false;
 shotCushions = 0;
 firstTouchLabel = "None";
 caromHits.clear();
-proficiencyNote = "In Motion...";
-// Pure launch velocity (spin does not inflate initial power)
+proficiencyNote = "P" + activePlayer + " Shot in Motion...";
 cue.vx = dirX * power;
 cue.vy = dirY * power;
 cue.shotDirX = dirX;
 cue.shotDirY = dirY;
-// spinY < 0 = Topspin (+follow), spinY > 0 = Backspin (-draw)
 cue.spinFollow = -spinY * (power * 0.42);
 cue.spinEnglish = spinX;
+playBallClick(power * 0.65);
 updateStatusBadge();
 }
 pullDistance = 0;
