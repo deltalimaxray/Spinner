@@ -7,7 +7,7 @@
   <style>
     :root {
       --bg-body: #15191b;
-      --bg-card: #1e2326;
+      --bg-card: rgba(30, 35, 38, 0.86);
       --bg-input: #272d31;
       --border-color: #32393e;
       --text-main: #edf1f4;
@@ -40,11 +40,17 @@
       gap: 1.25rem;
     }
 
-.card {
-  background-color: var(--bg-card);
-  background-image: radial-gradient(rgba(226, 232, 240, 0.24) 1px, transparent 1px);
-  background-size: 18px 18px;
-}
+    .card {
+      position: relative;
+      background-color: var(--bg-card);
+      background-image: radial-gradient(rgba(226, 232, 240, 0.24) 1px, transparent 1px);
+      background-size: 18px 18px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+    }
 
     .header-row {
       display: flex;
@@ -71,7 +77,8 @@
     }
 
     .stage-wrap {
-      background: #111517;
+      position: relative;
+      background: rgba(17, 21, 23, 0.72);
       border: 1px solid var(--border-color);
       border-radius: 8px;
       overflow: hidden;
@@ -87,10 +94,8 @@
       height: 320px;
     }
 
-    /* Static Result Log Strip (Updates only when spin lands) */
-    /* Continuous Left-Flowing Result Ticker (Zero Scrollbars) */
     .result-strip {
-      background: #111517;
+      background: rgba(17, 21, 23, 0.85);
       border: 1px solid var(--border-color);
       border-radius: 8px;
       padding: 0.55rem 0.85rem;
@@ -114,28 +119,35 @@
       flex-shrink: 0;
     }
 
-.ticker-viewport {
-  flex: 1;
-  overflow: hidden;
-  display: flex;
-}
-.history-list {
-  display: inline-flex;
-  gap: 0.65rem;
-  white-space: nowrap;
-  will-change: transform;
-  animation: tickerScroll 18s linear infinite;
-}
-.history-item { color: #64c855; opacity: 0.75; }
-.history-item.latest { color: #a3ff8f; font-weight: 700; opacity: 1; text-shadow: 0 0 8px rgba(100, 200, 85, 0.5); }
-@keyframes tickerScroll {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
+    .ticker-viewport {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+    }
 
+    .history-list {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      white-space: nowrap;
+      will-change: transform;
+      animation: tickerScroll 18s linear infinite;
+    }
 
-    @keyframes tickerFlowLeft {
-      0% { transform: translateX(0%); }
+    .history-list:hover { animation-play-state: paused; }
+
+    .history-item { color: #64c855; opacity: 0.72; }
+    .history-item.latest {
+      color: #a3ff8f;
+      font-weight: 700;
+      opacity: 1;
+      text-shadow: 0 0 8px rgba(100, 200, 85, 0.55);
+    }
+
+    @keyframes tickerScroll {
+      0% { transform: translateX(0); }
       100% { transform: translateX(-50%); }
     }
 
@@ -181,32 +193,31 @@
       font-size: 0.78rem;
       color: var(--text-muted);
     }
+
+    .cube-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    @media (max-width: 600px) {
+      .cube-grid { grid-template-columns: 1fr; }
+    }
+
+    .cube-box {
+      background: rgba(20, 24, 26, 0.82);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <div id="nav-placeholder"></div>
-    <!-- <script>
-      fetch("menu.html").then(r => r.text()).then(html => {
-        const box = document.getElementById("nav-placeholder");
-        box.innerHTML = html;
-        const tpl = box.querySelector("#footer-tpl");
-        if (tpl) box.parentElement.appendChild(tpl.content.cloneNode(true));
-        const current = location.pathname.split("/").pop() || "index.html";
-        box.querySelectorAll("a").forEach(a => {
-          if (a.getAttribute("href") === current) a.classList.add("active");
-        });
-        if (!document.querySelector('script[src="cursor.js"]')) {
-          const s = document.createElement("script");
-          s.src = "cursor.js";
-          document.body.appendChild(s);
-        }
-      });
-    </script> -->
-
     <div class="card">
       <div class="header-row">
-        <div class="title-main">3D Tilted Index Ring (36-Slot Orbital Selector)</div>
+        <div class="title-main">3D Tilted Index Ring (39-Slot Orbital Selector)</div>
         <span class="badge" id="statusBadge">IDLE</span>
       </div>
 
@@ -217,51 +228,53 @@
       <div class="result-strip">
         <span class="strip-tag">LANDED</span>
         <div class="ticker-viewport">
-          <span class="history-list" id="historyList">Waiting for first spin..</span>
+          <span class="history-list" id="historyList">
+            <span class="history-item">Waiting for first spin..</span>
+          </span>
         </div>
       </div>
-
 
       <div class="controls-row">
         <div class="btn-group">
           <button type="button" class="primary" id="spinBtn">Spin 3D Ring</button>
           <button type="button" id="resetTiltBtn">Reset 3D Tilt</button>
         </div>
-        <span class="hint">Drag canvas to adjust 3D tilt angle • 36 fixed slots (1–36)</span>
+        <span class="hint">Drag canvas to adjust 3D tilt angle • 39 fixed slots (0, 00, 000, 1–36)</span>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.75rem; margin-top:1rem;">
-  <div style="background:#14181a; border:1px solid #32393e; border-radius:8px; padding:0.75rem;">
-    <div style="font-size:0.75rem; color:#38bdf8; font-weight:700;">[CUBE K] PASCAL ROW</div>
-    <div id="cubeKVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">1, 3, 3, 1</div>
-    <button type="button" onclick="this.dataset.hold = this.dataset.hold === '1' ? '0' : '1'; this.textContent = this.dataset.hold === '1' ? 'HELD K' : 'HOLD K';">HOLD K</button>
-  </div>
-  <div style="background:#14181a; border:1px solid #32393e; border-radius:8px; padding:0.75rem;">
-    <div style="font-size:0.75rem; color:#ff7b29; font-weight:700;">[CUBE L] MOD-3 GROUP</div>
-    <div id="cubeLVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">Trine 0 / 1 / 2</div>
-    <button type="button" onclick="this.dataset.hold = this.dataset.hold === '1' ? '0' : '1'; this.textContent = this.dataset.hold === '1' ? 'HELD L' : 'HOLD L';">HOLD L</button>
-  </div>
-  <div style="background:#14181a; border:1px solid #32393e; border-radius:8px; padding:0.75rem;">
-    <div style="font-size:0.75rem; color:#64c855; font-weight:700;">[CUBE M] SEQUENCE LOG</div>
-    <div id="cubeMVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">Ready</div>
-    <button type="button" onclick="this.dataset.hold = this.dataset.hold === '1' ? '0' : '1'; this.textContent = this.dataset.hold === '1' ? 'HELD M' : 'HOLD M';">HOLD M</button>
-  </div>
-</div>
-
-      
+      <div class="cube-grid">
+        <div class="cube-box">
+          <div style="font-size:0.75rem; color:#38bdf8; font-weight:700;">[CUBE K] PASCAL ROW</div>
+          <div id="cubeKVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">1, 3, 3, 1</div>
+          <button type="button" id="holdKBtn">HOLD K</button>
+        </div>
+        <div class="cube-box">
+          <div style="font-size:0.75rem; color:#ff7b29; font-weight:700;">[CUBE L] MOD-3 GROUP</div>
+          <div id="cubeLVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">Trine 0 / 1 / 2</div>
+          <button type="button" id="holdLBtn">HOLD L</button>
+        </div>
+        <div class="cube-box">
+          <div style="font-size:0.75rem; color:#64c855; font-weight:700;">[CUBE M] SEQUENCE LOG</div>
+          <div id="cubeMVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">Ready</div>
+          <button type="button" id="holdMBtn">HOLD M</button>
+        </div>
+      </div>
     </div>
   </div>
+
   <script>
     const canvas = document.getElementById("ringCanvas");
     const ctx = canvas.getContext("2d");
     const statusBadge = document.getElementById("statusBadge");
     const historyList = document.getElementById("historyList");
+    const cubeKVal = document.getElementById("cubeKVal");
+    const cubeLVal = document.getElementById("cubeLVal");
+    const cubeMVal = document.getElementById("cubeMVal");
 
-    // Fixed non-linear sequence with single digits 1-9 and 0 / 00 / 000 spaced 120° apart
     const SLOTS = new Array(
       "0",   "26", "3",  "35", "12", "28", "7",  "29", "18", "22", "9",  "31", "14",
-      "00",  "20", "1",  "33", "16", "24", "5",  "10", "23", "8", "30", "11", "36",
-      "000", "13", "27", "6", "34",  "17", "25", "2", "21",  "4", "19", "15", "32"
+      "00",  "20", "1",  "33", "16", "24", "5",  "10", "23", "8",  "30", "11", "36",
+      "000", "13", "27", "6",  "34", "17", "25", "2",  "21", "4",  "19", "15", "32"
     );
     const SLOT_COUNT = SLOTS.length;
     const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
@@ -287,7 +300,6 @@
     const starParticles = new Array();
     const landedHistory = new Array();
 
-    // Original Web Audio pocket click synthesizer
     let audioCtx = null;
     function playPocketTick(intensity) {
       if (!audioCtx) {
@@ -326,322 +338,335 @@
       const sinY = Math.sin(rotY);
       const x2 = x * cosY + z1 * sinY;
       const z2 = -x * sinY + z1 * cosY;
-
-      const fov = 540;
-      const scale = fov / (fov + z2 + 260);
-      return {
-        sx: canvas.width / 2 + x2 * scale,
-        sy: canvas.height / 2 + y1 * scale,
-        scale: scale,
-        z: z2
-      };
-    }
-
-    function triggerStarExplosion(worldX, worldY, worldZ, labelText) {
-      ghostAnim = {
-        x: worldX,
-        y: worldY,
-        z: worldZ,
-        text: labelText,
-        start: performance.now(),
-        duration: 1600,
-        exploded: false
-      };
-    }
-
-    function spawnStarBurst(wx, wy, wz) {
-      const colors = new Array("#ffffff", "#38bdf8", "#ff7b29", "#64c855");
-      for (let i = 0; i < 42; i++) {
-        const theta = Math.random() * Math.PI * 2;
-        const phi = (Math.random() - 0.5) * Math.PI;
-        const spd = 1.6 + Math.random() * 3.4;
-        starParticles.push({
-          x: wx,
-          y: wy,
-          z: wz,
-          vx: Math.cos(theta) * Math.cos(phi) * spd,
-          vy: Math.sin(phi) * spd - 1.2,
-          vz: Math.sin(theta) * Math.cos(phi) * spd,
-          life: 1.0,
-          decay: 0.016 + Math.random() * 0.012,
-          color: colors[i % colors.length]
-        });
-      }
-    }
-
-    function startSpin() {
-      if (isSpinning) return;
-      isSpinning = true;
-      spinStartTime = performance.now();
-
-      const sign = secureRandomIndex(2) === 0 ? -1 : 1;
-      const pct = 0.002 + (secureRandomIndex(201) / 100000);
-      tailDrift = sign * pct;
-      spinDuration = Math.round(13600 * (1 + tailDrift));
-
-      targetSlotIndex = secureRandomIndex(SLOT_COUNT);
-      statusBadge.textContent = "...";
-      lastSpokeBucket = -1;
-
-      startRingAngle = startRingAngle % (Math.PI * 2);
-      const ringTurns = 8 * Math.PI * 2;
-      targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(14) * STEP_ANGLE;
-
-      const finalSlotWorldAngle = targetRingAngle + targetSlotIndex * STEP_ANGLE;
-      startBallAngle = ballAngle % (Math.PI * 2);
-      const ballTurns = 18 * Math.PI * 2;
-      const delta = ((finalSlotWorldAngle - startBallAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      targetBallAngle = startBallAngle + ballTurns + delta;
-    }
-
-    function easeOutQuart(t) {
-      return 1 - Math.pow(1 - t, 4);
-    }
-
-    function render(now) {
-      requestAnimationFrame(render);
-
-      const outerR = 225;
-      const innerR = 160;
-      const midR = (outerR + innerR) / 2;
-      let currentRingAngle = startRingAngle;
-
-      if (isSpinning) {
-        const elapsed = now - spinStartTime;
-        const t = Math.min(1, elapsed / spinDuration);
-        const eased = easeOutQuart(t);
-        // Normalized instantaneous velocity: 1.0 at peak launch -> 0.0 when stopped
-        var spinSpeed = isSpinning ? Math.pow(1 - t, 2.2) : 0;
-
-        currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
-        ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
-
-        // Sine-driven radial & vertical bounce between innerR (160) and outerR (225)
-        const wavePhase = t * 88;
-        const sinVal = Math.sin(wavePhase);
-        const damp = Math.pow(1 - t, 1.45);
-        ballRadius = midR + sinVal * 30 * damp;
-        ballY = -5 - Math.abs(sinVal) * 14 * damp;
-
-        // Original spoke-crossing pocket tick trigger
-        const relAngle = ((ballAngle - currentRingAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-        const spokeBucket = Math.floor(relAngle / STEP_ANGLE);
-        if (spokeBucket !== lastSpokeBucket) {
-          lastSpokeBucket = spokeBucket;
-          playPocketTick(1 - t * 0.65);
-        }
-
-        if (t >= 1) {
-          isSpinning = false;
-          startRingAngle = currentRingAngle;
-          ballRadius = midR;
-          ballY = -5;
-          const label = SLOTS[targetSlotIndex];
-          statusBadge.textContent = label;
-
-          landedHistory.push(label);
-          if (landedHistory.length > 18) landedHistory.shift();
-          const seqStr = landedHistory.join("  •  ") + "  •  ";
-          historyList.textContent = seqStr + seqStr;
-
-          const winAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
-          triggerStarExplosion(Math.cos(winAngle) * midR, -8, Math.sin(winAngle) * midR, label);
-        }
-      } else {
-        currentRingAngle = startRingAngle;
-        ballAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
-        ballRadius = midR;
-        ballY = -5;
-      }
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw outer & inner structural 3D boundary rings
-      [outerR, innerR].forEach((r) => {
-        ctx.strokeStyle = "#32393e";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        for (let i = 0; i <= 72; i++) {
-          const a = (i / 72) * Math.PI * 2;
-          const p = project3D(Math.cos(a) * r, 0, Math.sin(a) * r);
-          if (i === 0) ctx.moveTo(p.sx, p.sy);
-          else ctx.lineTo(p.sx, p.sy);
-        }
-        ctx.stroke();
-      });
-
-      const drawables = new Array();
-
-      // Spoke dividers (lighting up BOTH sides of the landed number in bright orange)
-      for (let i = 0; i < SLOT_COUNT; i++) {
-        const spokeA = currentRingAngle + (i - 0.5) * STEP_ANGLE;
-        const pIn = project3D(Math.cos(spokeA) * innerR, 0, Math.sin(spokeA) * innerR);
-        const pOut = project3D(Math.cos(spokeA) * outerR, 0, Math.sin(spokeA) * outerR);
-        const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
-        const isSpliceSide = !isSpinning && (i === targetSlotIndex || prevSlot === targetSlotIndex);
-
-        drawables.push({
-          type: "spoke",
-          z: (pIn.z + pOut.z) * 0.5,
-          pIn: pIn,
-          pOut: pOut,
-          isSplice: isSpliceSide
-        });
-      }
-
-      // Pocket numbers
-      for (let i = 0; i < SLOT_COUNT; i++) {
-        const a = currentRingAngle + i * STEP_ANGLE;
-        const pMid = project3D(Math.cos(a) * midR, 0, Math.sin(a) * midR);
-        drawables.push({
-          type: "slot",
-          idx: i,
-          z: pMid.z,
-          pMid: pMid
-        });
-      }
-
-      // Rolling white pinpoint marker
-      const pBall = project3D(Math.cos(ballAngle) * ballRadius, ballY, Math.sin(ballAngle) * ballRadius);
-      drawables.push({
-        type: "ball",
-        z: pBall.z - 2,
-        p: pBall
-      });
-
-      drawables.sort((a, b) => b.z - a.z);
-
-      for (let i = 0; i < drawables.length; i++) {
-        const item = drawables[i];
-          if (item.type === "slot") {
-          const val = SLOTS[item.idx];
-          const isEven = item.idx % 2 === 0;
-          const isTarget = !isSpinning && item.idx === targetSlotIndex;
-
-          let slotColor = isEven ? "#38bdf8" : "#ff7b29";
-          if (val === "0") slotColor = "#ef4444";
-          else if (val === "00") slotColor = "#facc15";
-          else if (val === "000") slotColor = "#64c855";
-
-          const activeColor = isTarget ? "#ffffff" : slotColor;
-          const fontSize = Math.max(9, Math.round(11 * item.pMid.scale));
-
-          // Velocity-matched directional motion trail & high-speed glow (only while spinning)
-          if (spinSpeed > 0.03) {
-            const slotAngle = currentRingAngle + item.idx * STEP_ANGLE;
-            const trailSteps = 3;
-            for (let s = trailSteps; s >= 1; s--) {
-              const lagAngle = slotAngle - s * 0.055 * spinSpeed;
-              const pLag = project3D(Math.cos(lagAngle) * midR, 0, Math.sin(lagAngle) * midR);
-              ctx.save();
-              ctx.globalAlpha = (0.28 / s) * spinSpeed;
-              ctx.fillStyle = s === 1 ? "#ffffff" : activeColor;
-              ctx.font = "bold " + fontSize + "px monospace";
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillText(val, pLag.sx, pLag.sy);
-              ctx.restore();
-            }
-          }
-
-          // Primary digit with speed-scaled brightness & bloom
-          ctx.save();
-          ctx.fillStyle = spinSpeed > 0.65 ? "#ffffff" : activeColor;
-          if (spinSpeed > 0.08) {
-            ctx.shadowBlur = Math.round(14 * spinSpeed);
-            ctx.shadowColor = activeColor;
-          }
-          ctx.font = "bold " + fontSize + "px monospace";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(val, item.pMid.sx, item.pMid.sy);
-          ctx.restore();
-        }
-          } else {
-        const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
-          ctx.save();
-          ctx.globalAlpha = blink;
-          ctx.fillStyle = "#ffffff";
-          ctx.shadowBlur = 12;
-          ctx.shadowColor = "#ffffff";
-          ctx.beginPath();
-          ctx.arc(item.p.sx, item.p.sy, Math.max(4, 6.2 * item.p.scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          }
-        }
-        if (ghostAnim) {
-        const gElapsed = now - ghostAnim.start;
-        const gt = gElapsed / ghostAnim.duration;
-        if (gt < 0.55) {
-        const riseP = gt / 0.55;
-        const gy = ghostAnim.y - riseP * 68;
-        const gp = project3D(ghostAnim.x, gy, ghostAnim.z);
-          ctx.save();
-          ctx.globalAlpha = 1 - riseP * 0.25;
-          ctx.fillStyle = "#ffffff";
-          ctx.shadowBlur = 14;
-          ctx.shadowColor = "#38bdf8";
-          ctx.font = "bold " + Math.round((16 + riseP * 14) * gp.scale) + "px monospace";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(ghostAnim.text, gp.sx, gp.sy);
-          ctx.restore();
-          } else {
-          if (!ghostAnim.exploded) {
-          ghostAnim.exploded = true;
-          spawnStarBurst(ghostAnim.x, ghostAnim.y - 68, ghostAnim.z);
-          }
-          if (gt >= 1) ghostAnim = null;
-          }
-        }
-        for (let i = starParticles.length - 1; i >= 0; i--) {
-        const sp = starParticles[i];
-          sp.x += sp.vx;
-          sp.y += sp.vy;
-          sp.z += sp.vz;
-          sp.vy += 0.06;
-          sp.life -= sp.decay;
-        if (sp.life <= 0) {
-          starParticles.splice(i, 1);
-        continue;
-        }
-        const pp = project3D(sp.x, sp.y, sp.z);
-          ctx.save();
-          ctx.globalAlpha = sp.life;
-          ctx.fillStyle = sp.color;
-          ctx.shadowBlur = 8;
-          ctx.shadowColor = sp.color;
-          ctx.beginPath();
-          ctx.arc(pp.sx, pp.sy, Math.max(1.5, 3.2 * pp.scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          }
-        }
-        let dragging = false;
-        let dragStartX = 0;
-        let dragStartY = 0;
-          canvas.addEventListener("mousedown", (e) => {
-          dragging = true;
-          dragStartX = e.clientX;
-          dragStartY = e.clientY;
-        });
-        window.addEventListener("mousemove", (e) => {
-    if (!dragging) return;
-        rotY += (e.clientX - dragStartX) * 0.008;
-        tiltX = Math.max(0.25, Math.min(1.45, tiltX + (e.clientY - dragStartY) * 0.008));
-        dragStartX = e.clientX;
-        dragStartY = e.clientY;
-        });
-        window.addEventListener("mouseup", () => {
-        dragging = false;
-        });
-        document.getElementById("spinBtn").addEventListener("click", startSpin);
-        document.getElementById("resetTiltBtn").addEventListener("click", () => {
-        tiltX = 1.02;
-        rotY = 0;
-        });
-        requestAnimationFrame(render);
+const fov = 560;
+const scale = fov / (fov + z2 + 230);
+return {
+sx: canvas.width / 2 + x2 * scale,
+sy: canvas.height / 2 + y1 * scale,
+scale: scale,
+z: z2
+};
+}
+function pascalRow(n) {
+const row = new Array(1);
+for (let i = 1; i <= n; i++) {
+row.push((row[i - 1] * (n - i + 1)) / i);
+}
+return row.join(", ");
+}
+function updateSequenceCubes(label) {
+const num = parseInt(label, 10) || 0;
+if (document.getElementById("holdKBtn").dataset.hold !== "1") {
+const rowIdx = num % 8;
+cubeKVal.textContent = "Row " + rowIdx + ": " + pascalRow(rowIdx);
+}
+if (document.getElementById("holdLBtn").dataset.hold !== "1") {
+cubeLVal.textContent = label + " mod 3 = " + (num % 3);
+}
+if (document.getElementById("holdMBtn").dataset.hold !== "1") {
+cubeMVal.textContent = "Last 5: " + landedHistory.slice(-5).join(" → ");
+}
+}
+function renderTicker() {
+const itemsHtml = landedHistory.map((val, idx) => {
+const cls = idx === landedHistory.length - 1 ? "history-item latest" : "history-item";
+return '' + val + '•';
+}).join("");
+historyList.innerHTML = itemsHtml + itemsHtml;
+}
+function triggerStarExplosion(worldX, worldY, worldZ, labelText) {
+ghostAnim = {
+x: worldX,
+y: worldY,
+z: worldZ,
+text: labelText,
+start: performance.now(),
+duration: 1600,
+exploded: false
+};
+}
+function spawnStarBurst(wx, wy, wz) {
+const colors = new Array("#ffffff", "#38bdf8", "#ff7b29", "#64c855");
+for (let i = 0; i < 42; i++) {
+const theta = Math.random() * Math.PI * 2;
+const phi = (Math.random() - 0.5) * Math.PI;
+const spd = 1.6 + Math.random() * 3.4;
+starParticles.push({
+x: wx,
+y: wy,
+z: wz,
+vx: Math.cos(theta) * Math.cos(phi) * spd,
+vy: Math.sin(phi) * spd - 1.2,
+vz: Math.sin(theta) * Math.cos(phi) * spd,
+life: 1.0,
+decay: 0.016 + Math.random() * 0.012,
+color: colors[i % colors.length]
+});
+}
+}
+function startSpin() {
+if (isSpinning) return;
+isSpinning = true;
+spinStartTime = performance.now();
+const sign = secureRandomIndex(2) === 0 ? -1 : 1;
+const pct = 0.002 + (secureRandomIndex(201) / 100000);
+tailDrift = sign * pct;
+spinDuration = Math.round(13600 * (1 + tailDrift));
+targetSlotIndex = secureRandomIndex(SLOT_COUNT);
+statusBadge.textContent = "...";
+lastSpokeBucket = -1;
+startRingAngle = startRingAngle % (Math.PI * 2);
+const ringTurns = 8 * Math.PI * 2;
+targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(14) * STEP_ANGLE;
+const finalSlotWorldAngle = targetRingAngle + targetSlotIndex * STEP_ANGLE;
+startBallAngle = ballAngle % (Math.PI * 2);
+const ballTurns = 18 * Math.PI * 2;
+const delta = ((finalSlotWorldAngle - startBallAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+targetBallAngle = startBallAngle + ballTurns + delta;
+}
+function easeOutQuart(t) {
+return 1 - Math.pow(1 - t, 4);
+}
+function render(now) {
+requestAnimationFrame(render);
+const outerR = 225;
+const innerR = 160;
+const midR = (outerR + innerR) / 2;
+let currentRingAngle = startRingAngle;
+let spinSpeed = 0;
+if (isSpinning) {
+const elapsed = now - spinStartTime;
+const t = Math.min(1, elapsed / spinDuration);
+const eased = easeOutQuart(t);
+spinSpeed = Math.pow(1 - t, 2.2);
+currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
+ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
+const wavePhase = t * 88;
+const sinVal = Math.sin(wavePhase);
+const damp = Math.pow(1 - t, 1.45);
+ballRadius = midR + sinVal * 30 * damp;
+ballY = -5 - Math.abs(sinVal) * 14 * damp;
+const relAngle = ((ballAngle - currentRingAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+const spokeBucket = Math.floor(relAngle / STEP_ANGLE);
+if (spokeBucket !== lastSpokeBucket) {
+lastSpokeBucket = spokeBucket;
+playPocketTick(1 - t * 0.65);
+}
+if (t >= 1) {
+isSpinning = false;
+spinSpeed = 0;
+startRingAngle = currentRingAngle;
+ballRadius = midR;
+ballY = -5;
+const label = SLOTS[targetSlotIndex];
+statusBadge.textContent = label;
+landedHistory.push(label);
+if (landedHistory.length > 18) landedHistory.shift();
+renderTicker();
+updateSequenceCubes(label);
+const winAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
+triggerStarExplosion(Math.cos(winAngle) * midR, -8, Math.sin(winAngle) * midR, label);
+}
+} else {
+currentRingAngle = startRingAngle;
+ballAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
+ballRadius = midR;
+ballY = -5;
+}
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+[outerR, innerR].forEach((r) => {
+ctx.strokeStyle = "#32393e";
+ctx.lineWidth = 1.4;
+ctx.beginPath();
+for (let i = 0; i <= 72; i++) {
+const a = (i / 72) * Math.PI * 2;
+const p = project3D(Math.cos(a) * r, 0, Math.sin(a) * r);
+if (i === 0) ctx.moveTo(p.sx, p.sy);
+else ctx.lineTo(p.sx, p.sy);
+}
+ctx.stroke();
+});
+const drawables = new Array();
+for (let i = 0; i < SLOT_COUNT; i++) {
+const spokeA = currentRingAngle + (i - 0.5) * STEP_ANGLE;
+const pIn = project3D(Math.cos(spokeA) * innerR, 0, Math.sin(spokeA) * innerR);
+const pOut = project3D(Math.cos(spokeA) * outerR, 0, Math.sin(spokeA) * outerR);
+const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
+const isSpliceSide = !isSpinning && (i === targetSlotIndex || prevSlot === targetSlotIndex);
+drawables.push({
+type: "spoke",
+z: (pIn.z + pOut.z) * 0.5,
+pIn: pIn,
+pOut: pOut,
+isSplice: isSpliceSide
+});
+}
+for (let i = 0; i < SLOT_COUNT; i++) {
+const a = currentRingAngle + i * STEP_ANGLE;
+const pMid = project3D(Math.cos(a) * midR, 0, Math.sin(a) * midR);
+drawables.push({
+type: "slot",
+idx: i,
+z: pMid.z,
+pMid: pMid
+});
+}
+const pBall = project3D(Math.cos(ballAngle) * ballRadius, ballY, Math.sin(ballAngle) * ballRadius);
+drawables.push({
+type: "ball",
+z: pBall.z - 2,
+p: pBall
+});
+drawables.sort((a, b) => b.z - a.z);
+for (let i = 0; i < drawables.length; i++) {
+const item = drawables[i];
+if (item.type === "slot") {
+const val = SLOTS[item.idx];
+const isEven = item.idx % 2 === 0;
+const isTarget = !isSpinning && item.idx === targetSlotIndex;
+let slotColor = isEven ? "#38bdf8" : "#ff7b29";
+if (val === "0") slotColor = "#ef4444";
+else if (val === "00") slotColor = "#facc15";
+else if (val === "000") slotColor = "#64c855";
+const activeColor = isTarget ? "#ffffff" : slotColor;
+const fontSize = Math.max(9, Math.round(11 * item.pMid.scale));
+if (spinSpeed > 0.03) {
+const slotAngle = currentRingAngle + item.idx * STEP_ANGLE;
+const trailSteps = 3;
+for (let s = trailSteps; s >= 1; s--) {
+const lagAngle = slotAngle - s * 0.055 * spinSpeed;
+const pLag = project3D(Math.cos(lagAngle) * midR, 0, Math.sin(lagAngle) * midR);
+ctx.save();
+ctx.globalAlpha = (0.28 / s) * spinSpeed;
+ctx.fillStyle = s === 1 ? "#ffffff" : activeColor;
+ctx.font = "bold " + fontSize + "px monospace";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText(val, pLag.sx, pLag.sy);
+ctx.restore();
+}
+}
+ctx.save();
+ctx.fillStyle = spinSpeed > 0.65 ? "#ffffff" : activeColor;
+if (spinSpeed > 0.08) {
+ctx.shadowBlur = Math.round(14 * spinSpeed);
+ctx.shadowColor = activeColor;
+}
+ctx.font = "bold " + fontSize + "px monospace";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText(val, item.pMid.sx, item.pMid.sy);
+ctx.restore();
+} else if (item.type === "spoke") {
+ctx.save();
+if (item.isSplice) {
+ctx.strokeStyle = "#ff7b29";
+ctx.lineWidth = 2.6;
+ctx.shadowBlur = 10;
+ctx.shadowColor = "#ff7b29";
+} else {
+ctx.strokeStyle = "#2a3136";
+ctx.lineWidth = 1;
+}
+ctx.beginPath();
+ctx.moveTo(item.pIn.sx, item.pIn.sy);
+ctx.lineTo(item.pOut.sx, item.pOut.sy);
+ctx.stroke();
+ctx.restore();
+} else {
+const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
+ctx.save();
+ctx.globalAlpha = blink;
+ctx.fillStyle = "#ffffff";
+ctx.shadowBlur = 12;
+ctx.shadowColor = "#ffffff";
+ctx.beginPath();
+ctx.arc(item.p.sx, item.p.sy, Math.max(4, 6.2 * item.p.scale), 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+}
+if (ghostAnim) {
+const gElapsed = now - ghostAnim.start;
+const gt = gElapsed / ghostAnim.duration;
+if (gt < 0.55) {
+const riseP = gt / 0.55;
+const gy = ghostAnim.y - riseP * 68;
+const gp = project3D(ghostAnim.x, gy, ghostAnim.z);
+ctx.save();
+ctx.globalAlpha = 1 - riseP * 0.25;
+ctx.fillStyle = "#ffffff";
+ctx.shadowBlur = 14;
+ctx.shadowColor = "#38bdf8";
+ctx.font = "bold " + Math.round((16 + riseP * 14) * gp.scale) + "px monospace";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText(ghostAnim.text, gp.sx, gp.sy);
+ctx.restore();
+} else {
+if (!ghostAnim.exploded) {
+ghostAnim.exploded = true;
+spawnStarBurst(ghostAnim.x, ghostAnim.y - 68, ghostAnim.z);
+}
+if (gt >= 1) ghostAnim = null;
+}
+}
+for (let i = starParticles.length - 1; i >= 0; i--) {
+const sp = starParticles[i];
+sp.x += sp.vx;
+sp.y += sp.vy;
+sp.z += sp.vz;
+sp.vy += 0.06;
+sp.life -= sp.decay;
+if (sp.life <= 0) {
+starParticles.splice(i, 1);
+continue;
+}
+const pp = project3D(sp.x, sp.y, sp.z);
+ctx.save();
+ctx.globalAlpha = sp.life;
+ctx.fillStyle = sp.color;
+ctx.shadowBlur = 8;
+ctx.shadowColor = sp.color;
+ctx.beginPath();
+ctx.arc(pp.sx, pp.sy, Math.max(1.5, 3.2 * pp.scale), 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+}
+let dragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+canvas.addEventListener("mousedown", (e) => {
+dragging = true;
+dragStartX = e.clientX;
+dragStartY = e.clientY;
+});
+window.addEventListener("mousemove", (e) => {
+if (!dragging) return;
+rotY += (e.clientX - dragStartX) * 0.008;
+tiltX = Math.max(0.25, Math.min(1.45, tiltX + (e.clientY - dragStartY) * 0.008));
+dragStartX = e.clientX;
+dragStartY = e.clientY;
+});
+window.addEventListener("mouseup", () => {
+dragging = false;
+});
+["holdKBtn", "holdLBtn", "holdMBtn"].forEach((id, idx) => {
+const letters = ["K", "L", "M"];
+const btn = document.getElementById(id);
+btn.addEventListener("click", () => {
+const held = btn.dataset.hold === "1";
+btn.dataset.hold = held ? "0" : "1";
+btn.textContent = held ? "HOLD " + letters[idx] : "HELD " + letters[idx];
+});
+});
+document.getElementById("spinBtn").addEventListener("click", startSpin);
+document.getElementById("resetTiltBtn").addEventListener("click", () => {
+tiltX = 1.02;
+rotY = 0;
+});
+requestAnimationFrame(render);
      </script>
   </body>
 </html>
