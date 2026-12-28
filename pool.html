@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Canvas Pool &amp; Snooker Physics Sandbox</title>
+  <style>
+    :root {
+      --bg-body: #15191b;
+      --bg-card: #1e2326;
+      --bg-input: #272d31;
+      --border-color: #32393e;
+      --text-main: #edf1f4;
+      --text-muted: #93a0a8;
+      --accent-orange: #ff7b29;
+      --accent-green: #64c855;
+      --accent-blue: #38bdf8;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+      line-height: 1.5;
+    }
+
+    .container { width: 100%; max-width: 780px; display: flex; flex-direction: column; gap: 1.25rem; }
+    .card {
+      background-color: var(--bg-card);
+      background-image: radial-gradient(rgba(226, 232, 240, 0.14) 1px, transparent 1px);
+      background-size: 18px 18px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .title-main { font-size: 1.1rem; font-weight: 700; }
+    .badge {
+      font-size: 0.85rem;
+      background: var(--bg-input);
+      color: var(--accent-blue);
+      border: 1px solid var(--border-color);
+      padding: 0.25rem 0.7rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 360px;
+      background: #111619;
+      border: 2px solid #3a4349;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      cursor: crosshair;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    button {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 0.5rem 0.95rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent-orange); }
+    button.primary { background: var(--accent-orange); color: #15191b; border-color: var(--accent-orange); font-weight: 700; }
+    .hint { font-size: 0.78rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header-row">
+        <div class="title-main">2D Elastic Pool &amp; Snooker Physics Sandbox</div>
+        <span class="badge" id="pocketBadge">POCKETED: 0 / 6</span>
+      </div>
+
+      <canvas id="poolCanvas" width="720" height="360"></canvas>
+
+      <div class="controls-row">
+        <button type="button" class="primary" id="rackBtn">Re-Rack Triangle</button>
+        <span class="hint">Click and drag back from the white cue ball to aim &amp; shoot</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("poolCanvas");
+    const ctx = canvas.getContext("2d");
+    const pocketBadge = document.getElementById("pocketBadge");
+
+    const RAIL = 22;
+    const BALL_R = 11;
+    const FRICTION = 0.986;
+    const POCKETS = [
+      { x: RAIL, y: RAIL },
+      { x: canvas.width / 2, y: RAIL - 2 },
+      { x: canvas.width - RAIL, y: RAIL },
+      { x: RAIL, y: canvas.height - RAIL },
+      { x: canvas.width / 2, y: canvas.height - RAIL + 2 },
+      { x: canvas.width - RAIL, y: canvas.height - RAIL }
+    ];
+
+    let balls = [];
+    let pocketedCount = 0;
+    let isAiming = false;
+    let mouseX = 0;
+    let mouseY = 0;
+
+    function rackBalls() {
+      pocketedCount = 0;
+      pocketBadge.textContent = "POCKETED: 0 / 6";
+      balls = [
+        { x: 190, y: canvas.height / 2, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true }
+      ];
+      const colors = ["#ff7b29", "#38bdf8", "#64c855", "#facc15", "#ef4444", "#a855f7"];
+      const startX = 490;
+      const startY = canvas.height / 2;
+      let idx = 0;
+      for (let col = 0; col < 3; col++) {
+        for (let row = 0; row <= col; row++) {
+          balls.push({
+            x: startX + col * (BALL_R * 1.85),
+            y: startY + (row - col * 0.5) * (BALL_R * 2.08),
+            vx: 0,
+            vy: 0,
+            color: colors[idx % colors.length],
+            isCue: false,
+            active: true
+          });
+          idx++;
+        }
+      }
+    }
+
+    function stepPhysics() {
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (!b.active) continue;
+
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vx *= FRICTION;
+        b.vy *= FRICTION;
+        if (Math.hypot(b.vx, b.vy) < 0.04) {
+          b.vx = 0;
+          b.vy = 0;
+        }
+
+        // Pocket detection
+        for (let p = 0; p < POCKETS.length; p++) {
+          if (Math.hypot(b.x - POCKETS[p].x, b.y - POCKETS[p].y) < 18) {
+            if (b.isCue) {
+              b.x = 190;
+              b.y = canvas.height / 2;
+              b.vx = 0;
+              b.vy = 0;
+            } else {
+              b.active = false;
+              pocketedCount++;
+              pocketBadge.textContent = "POCKETED: " + pocketedCount + " / 6";
+            }
+          }
+        }
+
+        // Rail rebounds
+        if (b.x - BALL_R < RAIL) { b.x = RAIL + BALL_R; b.vx = -b.vx * 0.88; }
+        if (b.x + BALL_R > canvas.width - RAIL) { b.x = canvas.width - RAIL - BALL_R; b.vx = -b.vx * 0.88; }
+        if (b.y - BALL_R < RAIL) { b.y = RAIL + BALL_R; b.vy = -b.vy * 0.88; }
+        if (b.y + BALL_R > canvas.height - RAIL) { b.y = canvas.height - RAIL - BALL_R; b.vy = -b.vy * 0.88; }
+      }
+
+      // Elastic ball-to-ball collisions
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          const a = balls[i];
+          const b = balls[j];
+          if (!a.active || !b.active) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0 && dist < BALL_R * 2) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = BALL_R * 2 - dist;
+            a.x -= nx * overlap * 0.5;
+            a.y -= ny * overlap * 0.5;
+            b.x += nx * overlap * 0.5;
+            b.y += ny * overlap * 0.5;
+
+            const dvx = b.vx - a.vx;
+            const dvy = b.vy - a.vy;
+            const impact = dvx * nx + dvy * ny;
+            if (impact < 0) {
+              a.vx += nx * impact;
+              a.vy += ny * impact;
+              b.vx -= nx * impact;
+              b.vy -= ny * impact;
+            }
+          }
+        }
+      }
+    }
+
+    function draw() {
+      requestAnimationFrame(draw);
+      stepPhysics();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Felt playfield border & center spot
+      ctx.strokeStyle = "#273036";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(RAIL, RAIL, canvas.width - RAIL * 2, canvas.height - RAIL * 2);
+
+      // Draw 6 pockets
+      POCKETS.forEach((p) => {
+        ctx.fillStyle = "#080a0c";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#32393e";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      // Aiming vector guide
+      const cue = balls[0];
+      if (isAiming && cue && cue.active) {
+        const dx = cue.x - mouseX;
+        const dy = cue.y - mouseY;
+        const pull = Math.min(180, Math.hypot(dx, dy));
+        const angle = Math.atan2(dy, dx);
+
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cue.x, cue.y);
+        ctx.lineTo(cue.x + Math.cos(angle) * (pull * 1.4), cue.y + Math.sin(angle) * (pull * 1.4));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw balls
+      balls.forEach((b) => {
+        if (!b.active) return;
+        ctx.save();
+        ctx.fillStyle = b.color;
+        ctx.shadowBlur = b.isCue ? 10 : 6;
+        ctx.shadowColor = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      const cue = balls[0];
+      if (cue && Math.hypot(cue.vx, cue.vy) < 0.05 && Math.hypot(mouseX - cue.x, mouseY - cue.y) < 35) {
+        isAiming = true;
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isAiming) return;
+      const rect = canvas.getBoundingClientRect();
+      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isAiming) return;
+      isAiming = false;
+      const cue = balls[0];
+      const dx = cue.x - mouseX;
+      const dy = cue.y - mouseY;
+      const power = Math.min(18, Math.hypot(dx, dy) * 0.11);
+      const angle = Math.atan2(dy, dx);
+      cue.vx = Math.cos(angle) * power;
+      cue.vy = Math.sin(angle) * power;
+    });
+
+    document.getElementById("rackBtn").addEventListener("click", rackBalls);
+    rackBalls();
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
