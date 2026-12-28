@@ -412,44 +412,58 @@ wheelTex.height = 512;
       wCtx.fill();
       wCtx.restore();
 
+      // Draw spokes & radially oriented numbers locked to true 3D perspective
       for (let i = 0; i < SLOT_COUNT; i++) {
-        const spokeA = (i - 0.5) * STEP_ANGLE;
+        const spokeA = currentRingAngle + (i - 0.5) * STEP_ANGLE;
         const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
-        const isSplice = highlightIdx >= 0 && (i === highlightIdx || prevSlot === highlightIdx);
+        const isSplice = !isSpinning && (i === targetSlotIndex || prevSlot === targetSlotIndex);
 
-        wCtx.save();
-        wCtx.strokeStyle = isSplice ? "#ff7b29" : "#2f373d";
-        wCtx.lineWidth = isSplice ? 3.4 : 1.5;
+        const pIn = project3D(Math.cos(spokeA) * innerR, 0, Math.sin(spokeA) * innerR);
+        const pOut = project3D(Math.cos(spokeA) * outerR, 0, Math.sin(spokeA) * outerR);
+
+        ctx.save();
+        ctx.strokeStyle = isSplice ? "#ff7b29" : "#2f373d";
+        ctx.lineWidth = isSplice ? 2.8 : 1.3;
         if (isSplice) {
-          wCtx.shadowBlur = 10;
-          wCtx.shadowColor = "#ff7b29";
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = "#ff7b29";
         }
-        wCtx.beginPath();
-        wCtx.moveTo(cx + Math.cos(spokeA) * 160, cy - Math.sin(spokeA) * 160);
-        wCtx.lineTo(cx + Math.cos(spokeA) * 225, cy - Math.sin(spokeA) * 225);
-        wCtx.stroke();
-        wCtx.restore();
+        ctx.beginPath();
+        ctx.moveTo(pIn.sx, pIn.sy);
+        ctx.lineTo(pOut.sx, pOut.sy);
+        ctx.stroke();
+        ctx.restore();
 
-        const a = i * STEP_ANGLE;
+        const a = currentRingAngle + i * STEP_ANGLE;
+        const pMid = project3D(Math.cos(a) * midR, 0, Math.sin(a) * midR);
+        const pEdge = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
+        const radialAngle = Math.atan2(pEdge.sy - pMid.sy, pEdge.sx - pMid.sx) + Math.PI / 2;
+
         const val = SLOTS[i];
         const isEven = i % 2 === 0;
         let col = isEven ? "#38bdf8" : "#ff7b29";
         if (val === "0") col = "#ef4444";
         else if (val === "00") col = "#facc15";
         else if (val === "000") col = "#64c855";
-        if (highlightIdx === i) col = "#ffffff";
+        if (!isSpinning && i === targetSlotIndex) col = "#ffffff";
 
-        wCtx.save();
-        wCtx.translate(cx + Math.cos(a) * 192, cy - Math.sin(a) * 192);
-        wCtx.rotate(-a + Math.PI / 2);
-        wCtx.fillStyle = col;
-        wCtx.font = "900 15px 'Arial Black', monospace";
-        wCtx.textAlign = "center";
-        wCtx.textBaseline = "middle";
-        wCtx.fillText(val, 0, 0);
-        wCtx.restore();
+        const fontSize = Math.max(9, Math.round(12 * pMid.scale));
+        ctx.save();
+        ctx.translate(pMid.sx, pMid.sy);
+        ctx.rotate(radialAngle);
+        ctx.scale(1, Math.max(0.35, Math.cos(tiltX)));
+        ctx.fillStyle = col;
+        if (spinSpeed > 0.05) {
+          ctx.shadowBlur = Math.round(14 * spinSpeed);
+          ctx.shadowColor = col;
+        }
+        ctx.font = "900 " + fontSize + "px 'Arial Black', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(val, 0, 0);
+        ctx.restore();
       }
-    }
+    
 bakeFlatWheel(-1);
 function pascalRow(n) {
 const row = new Array(1);
