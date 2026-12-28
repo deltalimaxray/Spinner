@@ -397,12 +397,48 @@ z: z2
 const wheelTex = document.createElement("canvas");
 wheelTex.width = 512;
 wheelTex.height = 512;
-function bakeFlatWheel(highlightIdx) {
-const wCtx = wheelTex.getContext("2d");
-const cx = 256;
-const cy = 256;
-wCtx.clearRect(0, 0, 512, 512);
-// Subtle dark backing ring for flattened disc contrast
+    function bakeFlatWheel(highlightIdx) {
+      const wCtx = wheelTex.getContext("2d");
+      const cx = 256;
+      const cy = 256;
+      wCtx.clearRect(0, 0, 512, 512);
+
+      // Subtle dark backing ring for flattened disc contrast
+      wCtx.save();
+      wCtx.beginPath();
+      wCtx.arc(cx, cy, 225, 0, Math.PI * 2);
+      wCtx.arc(cx, cy, 160, 0, Math.PI * 2, true);
+      wCtx.fillStyle = "rgba(17, 21, 23, 0.65)";
+      wCtx.fill();
+      wCtx.restore();
+
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const spokeA = (i - 0.5) * STEP_ANGLE;
+        const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
+        const isSplice = highlightIdx >= 0 && (i === highlightIdx || prevSlot === highlightIdx);
+
+        wCtx.save();
+        wCtx.strokeStyle = isSplice ? "#ff7b29" : "#2f373d";
+        wCtx.lineWidth = isSplice ? 3.4 : 1.5;
+        if (isSplice) {
+          wCtx.shadowBlur = 10;
+          wCtx.shadowColor = "#ff7b29";
+        }
+        wCtx.beginPath();
+        wCtx.moveTo(cx + Math.cos(spokeA) * 160, cy - Math.sin(spokeA) * 160);
+        wCtx.lineTo(cx + Math.cos(spokeA) * 225, cy - Math.sin(spokeA) * 225);
+        wCtx.stroke();
+        wCtx.restore();
+
+        const a = i * STEP_ANGLE;
+        const val = SLOTS[i];
+        const isEven = i % 2 === 0;
+        let col = isEven ? "#38bdf8" : "#ff7b29";
+        if (val === "0") col = "#ef4444";
+        else if (val === "00") col = "#facc15";
+        else if (val === "000") col = "#64c855";
+        if (highlightIdx === i) col = "#ffffff";
+
         wCtx.save();
         wCtx.translate(cx + Math.cos(a) * 192, cy - Math.sin(a) * 192);
         wCtx.rotate(-a + Math.PI / 2);
@@ -412,41 +448,8 @@ wCtx.clearRect(0, 0, 512, 512);
         wCtx.textBaseline = "middle";
         wCtx.fillText(val, 0, 0);
         wCtx.restore();
-for (let i = 0; i < SLOT_COUNT; i++) {
-const spokeA = (i - 0.5) * STEP_ANGLE;
-const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
-const isSplice = highlightIdx >= 0 && (i === highlightIdx || prevSlot === highlightIdx);
-wCtx.save();
-wCtx.strokeStyle = isSplice ? "#ff7b29" : "#2f373d";
-wCtx.lineWidth = isSplice ? 3.4 : 1.5;
-if (isSplice) {
-wCtx.shadowBlur = 10;
-wCtx.shadowColor = "#ff7b29";
-}
-wCtx.beginPath();
-wCtx.moveTo(cx + Math.cos(spokeA) * 160, cy + Math.sin(spokeA) * 160);
-wCtx.lineTo(cx + Math.cos(spokeA) * 225, cy + Math.sin(spokeA) * 225);
-wCtx.stroke();
-wCtx.restore();
-const a = i * STEP_ANGLE;
-const val = SLOTS[i];
-const isEven = i % 2 === 0;
-let col = isEven ? "#38bdf8" : "#ff7b29";
-if (val === "0") col = "#ef4444";
-else if (val === "00") col = "#facc15";
-else if (val === "000") col = "#64c855";
-if (highlightIdx === i) col = "#ffffff";
-wCtx.save();
-wCtx.translate(cx + Math.cos(a) * 192, cy + Math.sin(a) * 192);
-wCtx.rotate(a + Math.PI / 2);
-wCtx.fillStyle = col;
-wCtx.font = "900 15px 'Arial Black', monospace";
-wCtx.textAlign = "center";
-wCtx.textBaseline = "middle";
-wCtx.fillText(val, 0, 0);
-wCtx.restore();
-}
-}
+      }
+    }
 bakeFlatWheel(-1);
 function pascalRow(n) {
 const row = new Array(1);
