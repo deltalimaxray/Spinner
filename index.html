@@ -430,6 +430,17 @@ targetBallAngle = startBallAngle + ballTurns + delta;
 function easeOutQuart(t) {
 return 1 - Math.pow(1 - t, 4);
 }
+    let hoverX = -999;
+    let hoverY = -999;
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      hoverX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      hoverY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    });
+    canvas.addEventListener("mouseleave", () => {
+      hoverX = -999;
+      hoverY = -999;
+    });
 function render(now) {
 requestAnimationFrame(render);
 const outerR = 225;
