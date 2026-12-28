@@ -93,18 +93,19 @@
     }
 
     /* Static Result Log Strip (Updates only when spin lands) */
+    /* Continuous Left-Flowing Result Ticker (Zero Scrollbars) */
     .result-strip {
       background: #111517;
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      padding: 0.6rem 0.85rem;
+      padding: 0.55rem 0.85rem;
       display: flex;
       align-items: center;
       gap: 0.75rem;
       font-family: var(--font-mono);
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       margin-bottom: 1rem;
-      overflow-x: auto;
+      overflow: hidden;
       white-space: nowrap;
     }
 
@@ -118,8 +119,27 @@
       flex-shrink: 0;
     }
 
+    .ticker-viewport {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+    }
+
     .history-list {
+      display: inline-block;
       color: var(--accent-green);
+      animation: tickerFlowLeft 16s linear infinite;
+    }
+
+    .history-list:hover {
+      animation-play-state: paused;
+    }
+
+    @keyframes tickerFlowLeft {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
     }
 
     .controls-row {
@@ -199,8 +219,11 @@
 
       <div class="result-strip">
         <span class="strip-tag">LANDED LOG</span>
-        <span class="history-list" id="historyList">Waiting for first spin...</span>
+        <div class="ticker-viewport">
+          <span class="history-list" id="historyList">Waiting for first spin..</span>
+        </div>
       </div>
+
 
       <div class="controls-row">
         <div class="btn-group">
@@ -397,9 +420,10 @@
           const label = SLOTS[targetSlotIndex];
           statusBadge.textContent = label;
 
-          landedHistory.unshift(label);
-          if (landedHistory.length > 14) landedHistory.pop();
-          historyList.textContent = landedHistory.join("  •  ");
+          landedHistory.push(label);
+          if (landedHistory.length > 18) landedHistory.shift();
+          const seqStr = landedHistory.join("  •  ") + "  •  ";
+          historyList.textContent = seqStr + seqStr;
 
           const winAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
           triggerStarExplosion(Math.cos(winAngle) * midR, -8, Math.sin(winAngle) * midR, label);
