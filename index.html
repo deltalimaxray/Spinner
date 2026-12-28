@@ -348,8 +348,9 @@ scale: scale,
 z: z2
 };
 }
-    function pascalRow(n) {
-      const row =;
+   function pascalRow(n) {
+      const row = new Array(1);
+      row[0] = 1;
       for (let i = 1; i <= n; i++) {
         row.push(Math.round((row[i - 1] * (n - i + 1)) / i));
       }
