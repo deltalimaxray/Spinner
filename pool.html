@@ -118,7 +118,7 @@
 
       <div class="controls-row">
         <div class="btn-group">
-          <button type="button" class="active-mode" id="modePoolBtn">UK Pool (Red &amp; Yellow)</button>
+          <button type="button" class="active-mode" id="modePoolBtn">GB Pool (Red &amp; Yellow)</button>
           <button type="button" id="modeSnookerBtn">Full Snooker (Large Table)</button>
           <button type="button" class="primary" id="rackBtn">Re-Rack Table</button>
         </div>
@@ -165,7 +165,7 @@
       balls = new Array();
 
       if (currentMode === "pool") {
-        // Smaller UK 8-Ball Pool Table (Red, Yellow, and Black)
+        // Smaller GB 8-Ball Pool Table (Red, Yellow, and Black)
         canvas.width = 640;
         canvas.height = 320;
         RAIL = 20;
@@ -175,7 +175,7 @@
 
         balls.push({ x: 170, y: 160, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true });
 
-        // Standard UK Red & Yellow 15-ball triangle pattern
+        // Standard GB Red & Yellow 15-ball triangle pattern
         const pattern = new Array(
           "#ef4444",
           "#facc15", "#ef4444",
