@@ -286,6 +286,10 @@
     let ballRadius = 192;
     let ballY = -5;
 
+    let launchStartAngle = 0;
+    let launchTurns = 18;
+    const THROW_ORIGINS = new Array(0, 1.05, 2.1, 3.14, 4.19, 5.24);
+    
     let isSpinning = false;
     let spinStartTime = 0;
     let spinDuration = 13600;
@@ -409,26 +413,34 @@ color: colors[i % colors.length]
 });
 }
 }
-function startSpin() {
-if (isSpinning) return;
-isSpinning = true;
-spinStartTime = performance.now();
-const sign = secureRandomIndex(2) === 0 ? -1 : 1;
-const pct = 0.002 + (secureRandomIndex(201) / 100000);
-tailDrift = sign * pct;
-spinDuration = Math.round(13600 * (1 + tailDrift));
-targetSlotIndex = secureRandomIndex(SLOT_COUNT);
-statusBadge.textContent = "...";
-lastSpokeBucket = -1;
-startRingAngle = startRingAngle % (Math.PI * 2);
-const ringTurns = 8 * Math.PI * 2;
-targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(14) * STEP_ANGLE;
-const finalSlotWorldAngle = targetRingAngle + targetSlotIndex * STEP_ANGLE;
-startBallAngle = ballAngle % (Math.PI * 2);
-const ballTurns = 18 * Math.PI * 2;
-const delta = ((finalSlotWorldAngle - startBallAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-targetBallAngle = startBallAngle + ballTurns + delta;
-}
+    function startSpin() {
+      if (isSpinning) return;
+      isSpinning = true;
+      spinStartTime = performance.now();
+
+      const sign = secureRandomIndex(2) === 0 ? -1 : 1;
+      const pct = 0.002 + (secureRandomIndex(201) / 100000);
+      tailDrift = sign * pct;
+      spinDuration = Math.round(13600 * (1 + tailDrift));
+
+      targetSlotIndex = secureRandomIndex(SLOT_COUNT);
+      statusBadge.textContent = "...";
+      lastSpokeBucket = -1;
+
+      startRingAngle = startRingAngle % (Math.PI * 2);
+      const ringTurns = 8 * Math.PI * 2;
+      targetRingAngle = startRingAngle + ringTurns + secureRandomIndex(14) * STEP_ANGLE;
+
+      // Pick 1 of 6 unique throw entry angles + subtle 0.2%–0.4% entry offset
+      const throwBase = THROW_ORIGINS[secureRandomIndex(THROW_ORIGINS.length)];
+      startBallAngle = throwBase + tailDrift * Math.PI;
+      ballAngle = startBallAngle;
+
+      const finalSlotWorldAngle = targetRingAngle + targetSlotIndex * STEP_ANGLE;
+      const ballTurns = (17 + secureRandomIndex(3)) * Math.PI * 2;
+      const delta = ((finalSlotWorldAngle - startBallAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      targetBallAngle = startBallAngle + ballTurns + delta;
+    }
 function easeOutQuart(t) {
 return 1 - Math.pow(1 - t, 4);
 }
@@ -445,29 +457,44 @@ return 1 - Math.pow(1 - t, 4);
     });
 function render(now) {
 requestAnimationFrame(render);
-const outerR = 225;
-const innerR = 160;
-const midR = (outerR + innerR) / 2;
-let currentRingAngle = startRingAngle;
-let spinSpeed = 0;
-if (isSpinning) {
-const elapsed = now - spinStartTime;
-const t = Math.min(1, elapsed / spinDuration);
-const eased = easeOutQuart(t);
-spinSpeed = Math.pow(1 - t, 2.2);
-currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
-ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
-const wavePhase = t * 88;
-const sinVal = Math.sin(wavePhase);
-const damp = Math.pow(1 - t, 1.45);
-ballRadius = midR + sinVal * 30 * damp;
-ballY = -5 - Math.abs(sinVal) * 14 * damp;
-const relAngle = ((ballAngle - currentRingAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-const spokeBucket = Math.floor(relAngle / STEP_ANGLE);
-if (spokeBucket !== lastSpokeBucket) {
-lastSpokeBucket = spokeBucket;
-playPocketTick(1 - t * 0.65);
-}
+  
+      const rimR = 262;
+      const outerR = 225;
+      const innerR = 160;
+      const midR = (outerR + innerR) / 2;
+      let currentRingAngle = startRingAngle;
+      let spinSpeed = 0;
+
+      if (isSpinning) {
+        const elapsed = now - spinStartTime;
+        const t = Math.min(1, elapsed / spinDuration);
+        const eased = easeOutQuart(t);
+        spinSpeed = Math.pow(1 - t, 2.2);
+
+        currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
+        ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
+
+        if (t < 0.42) {
+          // Stage 1: Rolling along the raised outer launch rim
+          const rimP = t / 0.42;
+          ballRadius = rimR - rimP * (rimR - outerR);
+          ballY = -24 + Math.pow(rimP, 2) * 19;
+        } else {
+          // Stage 2: Inside the spokes—bouncing radially between innerR (160) and outerR (225)
+          const spokeT = (t - 0.42) / 0.58;
+          const damp = Math.pow(1 - spokeT, 1.55);
+          const bounceWave = Math.sin(spokeT * 54);
+          ballRadius = midR + bounceWave * ((outerR - innerR) * 0.46) * damp;
+          ballY = -5 - Math.abs(bounceWave) * 14 * damp;
+
+          const relAngle = ((ballAngle - currentRingAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const spokeBucket = Math.floor(relAngle / STEP_ANGLE);
+          if (spokeBucket !== lastSpokeBucket) {
+            lastSpokeBucket = spokeBucket;
+            playPocketTick(1 - spokeT * 0.65);
+          }
+        }
+  
 if (t >= 1) {
 isSpinning = false;
 spinSpeed = 0;
@@ -490,6 +517,26 @@ ballRadius = midR;
 ballY = -5;
 }
 ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Raised outer launch rim (y = -24) + inner/outer spoke boundaries (y = 0)
+      const ringSpecs = new Array(
+        { r: rimR, y: -24, col: "#454f56", w: 1.6 },
+        { r: outerR, y: 0, col: "#32393e", w: 1.4 },
+        { r: innerR, y: 0, col: "#32393e", w: 1.4 }
+      );
+      ringSpecs.forEach((spec) => {
+        ctx.strokeStyle = spec.col;
+        ctx.lineWidth = spec.w;
+        ctx.beginPath();
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * Math.PI * 2;
+          const p = project3D(Math.cos(a) * spec.r, spec.y, Math.sin(a) * spec.r);
+          if (i === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.stroke();
+      });
+
         // Interactive dot-matrix specs inside the spinner stage only
       // Random sparkle specs in a halo around the cursor (leaving center unlit)
       for (let gx = 18; gx < canvas.width; gx += 18) {
@@ -568,7 +615,7 @@ const item = drawables[i];
           else if (val === "000") slotColor = "#64c855";
 
           const activeColor = isTarget ? "#ffffff" : slotColor;
-          const fontSize = Math.max(9, Math.round(11 * item.pMid.scale));
+          const fontSize = Math.max(10, Math.round(12.5 * item.pMid.scale));
           const slotAngle = currentRingAngle + item.idx * STEP_ANGLE;
           const pOutDir = project3D(Math.cos(slotAngle) * outerR, 0, Math.sin(slotAngle) * outerR);
           const radialRot = Math.atan2(pOutDir.sy - item.pMid.sy, pOutDir.sx - item.pMid.sx) + Math.PI / 2;
