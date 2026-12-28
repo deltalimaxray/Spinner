@@ -412,6 +412,8 @@ let totalObjectBalls = 15;
 let activePlayer = 1;
 let p1Score = 0;
 let p2Score = 0;
+let playerGroups = { 1: null, 2: null };
+let isBreakShot = true;
 let shotInProgress = false;
 let pottedThisTurn = false;
 let fouledThisTurn = false;
@@ -546,6 +548,10 @@ telemetryLog.innerHTML =
   "Proficiency: " + proficiencyNote;
 }
 function updateStatusBadge() {
+        const g1 = (currentMode === "gb" && playerGroups[1]) ? " [" + playerGroups[1][0] + "]" : "";
+      const g2 = (currentMode === "gb" && playerGroups[2]) ? " [" + playerGroups[2][0] + "]" : "";
+      p1ScoreText.textContent = g1 + ": " + p1Score;
+      p2ScoreText.textContent = g2 + ": " + p2Score;
 p1ScoreText.textContent = ": " + p1Score;
 p2ScoreText.textContent = ": " + p2Score;
 p1Chip.classList.toggle("active-p1", activePlayer === 1);
@@ -610,6 +616,8 @@ pocketedCount = 0;
 p1Score = 0;
 p2Score = 0;
 activePlayer = 1;
+playerGroups = { 1: null, 2: null };
+isBreakShot = true;
 shotInProgress = false;
 pottedThisTurn = false;
 fouledThisTurn = false;
@@ -807,28 +815,22 @@ ballInHand = true;
 ballInHandBtn.classList.add("active-mode");
 proficiencyNote = "Foul: " + getActivePlayerName() + " Scratch (Ball in Hand)";
 updateStatusBadge();
-} else if (currentMode === "snooker") {
-const pts = b.points || 1;
-awardPoints(pts);
-pottedThisTurn = true;
-proficiencyNote = getActivePlayerName() + " Potted " + b.label + " (+" + pts + ")";
-if (b.isRed) {
-b.active = false;
-pocketedCount++;
-} else {
-const redsRemaining = balls.some((other) => other.active && other.isRed);
-if (redsRemaining) respotSnookerColor(b);
-else { b.active = false; pocketedCount++; }
-}
-updateStatusBadge();
-} else {
-b.active = false;
-pocketedCount++;
-awardPoints(1);
-pottedThisTurn = true;
-proficiencyNote = getActivePlayerName() + " Clean Pot: " + b.label;
-updateStatusBadge();
-}
+      } else {
+        b.active = false;
+        pocketedCount++;
+        awardPoints(1);
+        pottedThisTurn = true;
+
+        if (currentMode === "gb" && !isBreakShot && !fouledThisTurn && !playerGroups[1] && (b.label === "Red" || b.label === "Yellow")) {
+          const otherPlayer = activePlayer === 1 ? 2 : 1;
+          playerGroups[activePlayer] = b.label;
+          playerGroups[otherPlayer] = b.label === "Red" ? "Yellow" : "Red";
+          proficiencyNote = getActivePlayerName() + " Locked " + b.label + "s!";
+        } else {
+          proficiencyNote = getActivePlayerName() + " Clean Pot: " + b.label;
+        }
+        updateStatusBadge();
+      }
 }
 function stepPhysics() {
 for (let i = 0; i < balls.length; i++) {
