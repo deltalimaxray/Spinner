@@ -1082,7 +1082,7 @@ const maxX = canvas.width - RAIL - BALL_R;
 const minY = RAIL + BALL_R;
 const maxY = canvas.height - RAIL - BALL_R;
 const points = [{ x: rx, y: ry }];
-const maxDist = 200 + pullDistance * 2.0;
+        const maxDist = Math.max(24, 340 - (isPulling ? pullDistance * 1.85 : 0));
 const stepSize = 3;
 for (let d = 0; d < maxDist; d += stepSize) {
 rx += rvx * stepSize;
