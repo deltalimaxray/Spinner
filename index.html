@@ -348,227 +348,310 @@
     </div>
   </div>
 
-  <script>
+    <script>
     const canvas = document.getElementById("ringCanvas");
-const ctx = canvas.getContext("2d");
-const statusBadge = document.getElementById("statusBadge");
-const historyList = document.getElementById("historyList");
-const cubeKVal = document.getElementById("cubeKVal");
-const cubeLVal = document.getElementById("cubeLVal");
-const cubeMVal = document.getElementById("cubeMVal");
-const selectOverlay = document.getElementById("selectOverlay");
-const slotPickerGrid = document.getElementById("slotPickerGrid");
-const diagBtn = document.getElementById("diagBtn");
-const layerBtn = document.getElementById("layerBtn");
-const SLOTS = new Array(
-"0",   "26", "3",  "35", "12", "28", "7",  "29", "18", "22", "9",  "31", "14",
-"00",  "20", "1",  "33", "16", "24", "5",  "10", "23", "8",  "30", "11", "36",
-"000", "13", "27", "6",  "34", "17", "25", "2",  "21", "4",  "19", "15", "32"
-);
-const SLOT_COUNT = SLOTS.length;
-const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
-let tiltX = 1.02;
-let rotY = 0;
-let ballAngle = 0;
-let ballRadius = 192;
-let ballY = -5;
-const THROW_ORIGINS = new Array(0, 1.05, 2.1, 3.14, 4.19, 5.24);
-let isSpinning = false;
-let diagnosticsOn = false;
-let spinStartTime = 0;
-let spinDuration = 13600;
-let startRingAngle = 0;
-let targetRingAngle = 0;
-let startBallAngle = 0;
-let targetBallAngle = 0;
-let targetSlotIndex = 0;
-let pinnedSlotIndex = -1;
-let tailDrift = 0;
-let lastSpokeBucket = -1;
-let ghostAnim = null;
-const starParticles = new Array();
-const landedHistory = new Array();
-// Build transparent number-select grid overlay
-function buildSlotPicker() {
-slotPickerGrid.innerHTML = "";
-for (let i = 0; i < SLOT_COUNT; i++) {
-const val = SLOTS[i];
-  if (val === "000") continue;
-const cell = document.createElement("div");
-cell.className = "pick-cell" + (pinnedSlotIndex === i ? " pinned" : "");
-cell.textContent = val;
-let col = i % 2 === 0 ? "#38bdf8" : "#ff7b29";
-if (val === "0") col = "#ef4444";
-else if (val === "00") col = "#facc15";
-else if (val === "000") col = "#64c855";
-cell.style.color = col;
-cell.addEventListener("click", () => {
-pinnedSlotIndex = pinnedSlotIndex === i ? -1 : i;
-if (!isSpinning && pinnedSlotIndex >= 0) {
-targetSlotIndex = pinnedSlotIndex;
-statusBadge.textContent = "PIN " + SLOTS[pinnedSlotIndex];
-}
-buildSlotPicker();
-});
-slotPickerGrid.appendChild(cell);
-}
-}
-buildSlotPicker();
-// Web Audio synthesizers (Rim-Roll Hum + Spoke Pocket Ticks)
-let audioCtx = null;
-let rollOsc = null;
-let rollGain = null;
-function ensureAudio() {
-if (!audioCtx) {
-const Ctx = window.AudioContext || window.webkitAudioContext;
-audioCtx = new Ctx();
-}
-if (audioCtx.state === "suspended") audioCtx.resume();
-}
-function startRimRoll() {
-ensureAudio();
-stopRimRoll();
-rollOsc = audioCtx.createOscillator();
-const filter = audioCtx.createBiquadFilter();
-rollGain = audioCtx.createGain();
-rollOsc.type = "triangle";
-rollOsc.frequency.setValueAtTime(175, audioCtx.currentTime);
-filter.type = "lowpass";
-filter.frequency.setValueAtTime(520, audioCtx.currentTime);
-rollGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
-rollOsc.connect(filter);
-filter.connect(rollGain);
-rollGain.connect(audioCtx.destination);
-rollOsc.start();
-}
-function updateRimRoll(rimProgress) {
-if (!rollOsc || !rollGain || !audioCtx) return;
-const now = audioCtx.currentTime;
-rollOsc.frequency.setTargetAtTime(175 - rimProgress * 65, now, 0.04);
-rollGain.gain.setTargetAtTime(0.14 * (1 - rimProgress * 0.4), now, 0.04);
-}
-function stopRimRoll() {
-if (rollOsc) {
-try { rollOsc.stop(); } catch (e) {}
-rollOsc.disconnect();
-rollOsc = null;
-}
-if (rollGain) {
-rollGain.disconnect();
-rollGain = null;
-}
-}
-function playPocketTick(intensity) {
-ensureAudio();
-const now = audioCtx.currentTime;
-const osc = audioCtx.createOscillator();
-const gain = audioCtx.createGain();
-osc.type = "triangle";
-const pitch = 920 + Math.random() * 240;
-osc.frequency.setValueAtTime(pitch, now);
-osc.frequency.exponentialRampToValueAtTime(340, now + 0.028);
-gain.gain.setValueAtTime(Math.min(0.12, 0.03 + intensity * 0.08), now);
-gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
-osc.connect(gain);
-gain.connect(audioCtx.destination);
-osc.start(now);
-osc.stop(now + 0.035);
-}
-function secureRandomIndex(max) {
-const arr = new Uint32Array(1);
-window.crypto.getRandomValues(arr);
-return arr[0] % max;
-}
-function project3D(x, y, z) {
-const cosX = Math.cos(tiltX);
-const sinX = Math.sin(tiltX);
-const y1 = y * cosX - z * sinX;
-const z1 = y * sinX + z * cosX;
-const cosY = Math.cos(rotY);
-const sinY = Math.sin(rotY);
-const x2 = x * cosY + z1 * sinY;
-const z2 = -x * sinY + z1 * cosY;
-const fov = 560;
-const scale = fov / (fov + z2 + 230);
-return {
-sx: canvas.width / 2 + x2 * scale,
-sy: canvas.height / 2 + y1 * scale,
-scale: scale,
-z: z2
-};
-}
-function pascalRow(n) {
-const row = new Array(1);
-row[0] = 1;
-for (let i = 1; i <= n; i++) {
-row.push(Math.round((row[i - 1] * (n - i + 1)) / i));
-}
-return row.join(", ");
-}
-function updateSequenceCubes(label) {
-const num = parseInt(label, 10) || 0;
-if (document.getElementById("holdKBtn").dataset.hold !== "1") {
-const rowIdx = num % 8;
-cubeKVal.textContent = "Row " + rowIdx + ": " + pascalRow(rowIdx);
-}
-if (document.getElementById("holdLBtn").dataset.hold !== "1") {
-cubeLVal.textContent = label + " mod 3 = " + (num % 3);
-}
-if (document.getElementById("holdMBtn").dataset.hold !== "1") {
-cubeMVal.textContent = "Last 5: " + landedHistory.slice(-5).join(" → ");
-}
-}
-function renderTicker() {
-historyList.innerHTML = "";
-for (let copy = 0; copy < 2; copy++) {
-for (let i = 0; i < landedHistory.length; i++) {
-const numSpan = document.createElement("span");
-numSpan.className = i === landedHistory.length - 1 ? "history-item latest" : "history-item";
-numSpan.textContent = landedHistory[i];
-historyList.appendChild(numSpan);
-const sepSpan = document.createElement("span");
-sepSpan.style.opacity = "0.35";
-sepSpan.style.color = "#64c855";
-sepSpan.textContent = "•";
-historyList.appendChild(sepSpan);
-}
-}
-}
-function triggerStarExplosion(worldX, worldY, worldZ, labelText) {
-ghostAnim = {
-x: worldX,
-y: worldY,
-z: worldZ,
-text: labelText,
-start: performance.now(),
-duration: 1100 + secureRandomIndex(1300),
-burstAt: 0.42 + (secureRandomIndex(26) / 100),
-exploded: false
-};
-}
-function spawnStarBurst(wx, wy, wz) {
-const colors = new Array("#ffffff", "#38bdf8", "#ff7b29", "#64c855");
-for (let i = 0; i < 42; i++) {
-const theta = Math.random() * Math.PI * 2;
-const phi = (Math.random() - 0.5) * Math.PI;
-const spd = 1.6 + Math.random() * 3.4;
-starParticles.push({
-x: wx,
-y: wy,
-z: wz,
-vx: Math.cos(theta) * Math.cos(phi) * spd,
-vy: Math.sin(phi) * spd - 1.2,
-vz: Math.sin(theta) * Math.cos(phi) * spd,
-life: 1.0,
-decay: 0.016 + Math.random() * 0.012,
-color: colors[i % colors.length]
-});
-}
-}
+    const ctx = canvas.getContext("2d");
+    const statusBadge = document.getElementById("statusBadge");
+    const historyList = document.getElementById("historyList");
+    const cubeKVal = document.getElementById("cubeKVal");
+    const cubeLVal = document.getElementById("cubeLVal");
+    const cubeMVal = document.getElementById("cubeMVal");
+    const selectOverlay = document.getElementById("selectOverlay");
+    const slotPickerGrid = document.getElementById("slotPickerGrid");
+    const diagBtn = document.getElementById("diagBtn");
+    const layerBtn = document.getElementById("layerBtn");
+
+    const SLOTS = new Array(
+      "0",   "26", "3",  "35", "12", "28", "7",  "29", "18", "22", "9",  "31", "14",
+      "00",  "20", "1",  "33", "16", "24", "5",  "10", "23", "8",  "30", "11", "36",
+      "000", "13", "27", "6",  "34", "17", "25", "2",  "21", "4",  "19", "15", "32"
+    );
+    const SLOT_COUNT = SLOTS.length;
+    const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
+
+    let tiltX = 1.02;
+    let rotY = 0;
+    let ballAngle = 0;
+    let ballRadius = 192;
+    let ballY = -5;
+
+    const THROW_ORIGINS = new Array(0, 1.05, 2.1, 3.14, 4.19, 5.24);
+
+    let isSpinning = false;
+    let diagnosticsOn = false;
+    let spinStartTime = 0;
+    let spinDuration = 13600;
+    let startRingAngle = 0;
+    let targetRingAngle = 0;
+    let startBallAngle = 0;
+    let targetBallAngle = 0;
+    let targetSlotIndex = 0;
+    let tailDrift = 0;
+    let lastSpokeBucket = -1;
+
+    const selectedSlots = new Set();
+    let ghostAnim = null;
+    const starParticles = new Array();
+    const landedHistory = new Array();
+
+    // Offscreen flat wheel texture (declared ONCE outside render loop)
+    const wheelTex = document.createElement("canvas");
+    wheelTex.width = 512;
+    wheelTex.height = 512;
+
+    function bakeFlatWheel(highlightIdx) {
+      const wCtx = wheelTex.getContext("2d");
+      const cx = 256;
+      const cy = 256;
+      wCtx.clearRect(0, 0, 512, 512);
+
+      wCtx.save();
+      wCtx.beginPath();
+      wCtx.arc(cx, cy, 225, 0, Math.PI * 2);
+      wCtx.arc(cx, cy, 160, 0, Math.PI * 2, true);
+      wCtx.fillStyle = "rgba(17, 21, 23, 0.72)";
+      wCtx.fill();
+      wCtx.restore();
+
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const spokeA = (i - 0.5) * STEP_ANGLE;
+        const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
+        const isSplice = (highlightIdx >= 0 && (i === highlightIdx || prevSlot === highlightIdx)) || selectedSlots.has(i);
+
+        wCtx.save();
+        wCtx.strokeStyle = isSplice ? "#ff7b29" : "#2f373d";
+        wCtx.lineWidth = isSplice ? 3.2 : 1.5;
+        wCtx.beginPath();
+        wCtx.moveTo(cx + Math.cos(spokeA) * 160, cy + Math.sin(spokeA) * 160);
+        wCtx.lineTo(cx + Math.cos(spokeA) * 225, cy + Math.sin(spokeA) * 225);
+        wCtx.stroke();
+        wCtx.restore();
+
+        const a = i * STEP_ANGLE;
+        const val = SLOTS[i];
+        const isEven = i % 2 === 0;
+        let col = isEven ? "#38bdf8" : "#ff7b29";
+        if (val === "0") col = "#ef4444";
+        else if (val === "00") col = "#facc15";
+        else if (val === "000") col = "#64c855";
+        if (highlightIdx === i || selectedSlots.has(i)) col = "#ffffff";
+
+        wCtx.save();
+        wCtx.translate(cx + Math.cos(a) * 192, cy + Math.sin(a) * 192);
+        wCtx.rotate(a + Math.PI / 2);
+        wCtx.fillStyle = col;
+        wCtx.font = "900 15px 'Arial Black', monospace";
+        wCtx.textAlign = "center";
+        wCtx.textBaseline = "middle";
+        wCtx.fillText(val, 0, 0);
+        wCtx.restore();
+      }
+    }
+    bakeFlatWheel(-1);
+
+    // Multi-select overlay grid (up to 10 slots, excluding 000)
+    function buildSlotPicker() {
+      slotPickerGrid.innerHTML = "";
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const val = SLOTS[i];
+        if (val === "000") continue;
+        const cell = document.createElement("div");
+        cell.className = "pick-cell" + (selectedSlots.has(i) ? " pinned" : "");
+        cell.textContent = val;
+
+        let col = i % 2 === 0 ? "#38bdf8" : "#ff7b29";
+        if (val === "0") col = "#ef4444";
+        else if (val === "00") col = "#facc15";
+        cell.style.color = col;
+
+        cell.addEventListener("click", () => {
+          if (selectedSlots.has(i)) {
+            selectedSlots.delete(i);
+          } else if (selectedSlots.size < 10) {
+            selectedSlots.add(i);
+          }
+          statusBadge.textContent = selectedSlots.size > 0 ? ("SEL " + selectedSlots.size + "/10") : "IDLE";
+          bakeFlatWheel(-1);
+          buildSlotPicker();
+        });
+        slotPickerGrid.appendChild(cell);
+      }
+    }
+    buildSlotPicker();
+
+    // Web Audio synthesizers
+    let audioCtx = null;
+    let rollOsc = null;
+    let rollGain = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function startRimRoll() {
+      ensureAudio();
+      stopRimRoll();
+      rollOsc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      rollGain = audioCtx.createGain();
+      rollOsc.type = "triangle";
+      rollOsc.frequency.setValueAtTime(175, audioCtx.currentTime);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(520, audioCtx.currentTime);
+      rollGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+      rollOsc.connect(filter);
+      filter.connect(rollGain);
+      rollGain.connect(audioCtx.destination);
+      rollOsc.start();
+    }
+
+    function updateRimRoll(rimProgress) {
+      if (!rollOsc || !rollGain || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      rollOsc.frequency.setTargetAtTime(175 - rimProgress * 65, now, 0.04);
+      rollGain.gain.setTargetAtTime(0.14 * (1 - rimProgress * 0.4), now, 0.04);
+    }
+
+    function stopRimRoll() {
+      if (rollOsc) {
+        try { rollOsc.stop(); } catch (e) {}
+        rollOsc.disconnect();
+        rollOsc = null;
+      }
+      if (rollGain) {
+        rollGain.disconnect();
+        rollGain = null;
+      }
+    }
+
+    function playPocketTick(intensity) {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      const pitch = 920 + Math.random() * 240;
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.028);
+      gain.gain.setValueAtTime(Math.min(0.12, 0.03 + intensity * 0.08), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.035);
+    }
+
+    function secureRandomIndex(max) {
+      const arr = new Uint32Array(1);
+      window.crypto.getRandomValues(arr);
+      return arr[0] % max;
+    }
+
+    function project3D(x, y, z) {
+      const cosX = Math.cos(tiltX);
+      const sinX = Math.sin(tiltX);
+      const y1 = y * cosX - z * sinX;
+      const z1 = y * sinX + z * cosX;
+
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const x2 = x * cosY + z1 * sinY;
+      const z2 = -x * sinY + z1 * cosY;
+
+      const fov = 560;
+      const scale = fov / (fov + z2 + 230);
+      return {
+        sx: canvas.width / 2 + x2 * scale,
+        sy: canvas.height / 2 + y1 * scale,
+        scale: scale,
+        z: z2
+      };
+    }
+
+    function pascalRow(n) {
+      const row = new Array(1);
+      row[0] = 1;
+      for (let i = 1; i <= n; i++) {
+        row.push(Math.round((row[i - 1] * (n - i + 1)) / i));
+      }
+      return row.join(", ");
+    }
+
+    function updateSequenceCubes(label) {
+      const num = parseInt(label, 10) || 0;
+      if (document.getElementById("holdKBtn").dataset.hold !== "1") {
+        const rowIdx = num % 8;
+        cubeKVal.textContent = "Row " + rowIdx + ": " + pascalRow(rowIdx);
+      }
+      if (document.getElementById("holdLBtn").dataset.hold !== "1") {
+        cubeLVal.textContent = label + " mod 3 = " + (num % 3);
+      }
+      if (document.getElementById("holdMBtn").dataset.hold !== "1") {
+        const selVals = Array.from(selectedSlots).map((idx) => SLOTS[idx]);
+        cubeMVal.textContent = selVals.length > 0 ? ("Sel: " + selVals.join(", ")) : ("Last 5: " + landedHistory.slice(-5).join(" → "));
+      }
+    }
+
+    function renderTicker() {
+      historyList.innerHTML = "";
+      for (let copy = 0; copy < 2; copy++) {
+        for (let i = 0; i < landedHistory.length; i++) {
+          const numSpan = document.createElement("span");
+          numSpan.className = i === landedHistory.length - 1 ? "history-item latest" : "history-item";
+          numSpan.textContent = landedHistory[i];
+          historyList.appendChild(numSpan);
+
+          const sepSpan = document.createElement("span");
+          sepSpan.style.opacity = "0.35";
+          sepSpan.style.color = "#64c855";
+          sepSpan.textContent = "•";
+          historyList.appendChild(sepSpan);
+        }
+      }
+    }
+
+    function triggerStarExplosion(worldX, worldY, worldZ, labelText) {
+      ghostAnim = {
+        x: worldX,
+        y: worldY,
+        z: worldZ,
+        text: labelText,
+        start: performance.now(),
+        duration: 1100 + secureRandomIndex(1300),
+        burstAt: 0.42 + (secureRandomIndex(26) / 100),
+        exploded: false
+      };
+    }
+
+    function spawnStarBurst(wx, wy, wz) {
+      const colors = new Array("#ffffff", "#38bdf8", "#ff7b29", "#64c855");
+      for (let i = 0; i < 42; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = (Math.random() - 0.5) * Math.PI;
+        const spd = 1.6 + Math.random() * 3.4;
+        starParticles.push({
+          x: wx,
+          y: wy,
+          z: wz,
+          vx: Math.cos(theta) * Math.cos(phi) * spd,
+          vy: Math.sin(phi) * spd - 1.2,
+          vz: Math.sin(theta) * Math.cos(phi) * spd,
+          life: 1.0,
+          decay: 0.016 + Math.random() * 0.012,
+          color: colors[i % colors.length]
+        });
+       }
+      }
 function startSpin() {
 if (isSpinning) return;
+// Cascade translucent layer behind the spinning wheel
 selectOverlay.classList.remove("open");
 layerBtn.classList.remove("active-toggle");
+bakeFlatWheel(-1);
 isSpinning = true;
 spinStartTime = performance.now();
 const sign = secureRandomIndex(2) === 0 ? -1 : 1;
@@ -611,13 +694,11 @@ const outerR = 225;
 const innerR = 160;
 const midR = (outerR + innerR) / 2;
 let currentRingAngle = startRingAngle;
-let spinSpeed = 0;
 let stageLabel = "IDLE";
 if (isSpinning) {
 const elapsed = now - spinStartTime;
 const t = Math.min(1, elapsed / spinDuration);
 const eased = easeOutQuart(t);
-spinSpeed = Math.pow(1 - t, 2.2);
 currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
 ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
 if (t < 0.45) {
@@ -648,11 +729,11 @@ playPocketTick(1 - ht * 0.65);
 }
 if (t >= 1) {
 isSpinning = false;
-spinSpeed = 0;
 stopRimRoll();
 startRingAngle = currentRingAngle % (Math.PI * 2);
 ballRadius = midR;
 ballY = -5;
+bakeFlatWheel(targetSlotIndex);
 const label = SLOTS[targetSlotIndex];
 statusBadge.textContent = label;
 landedHistory.push(label);
@@ -669,16 +750,16 @@ ballAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
 ballRadius = midR;
 ballY = -5;
 }
+ctx.setTransform(1, 0, 0, 1, 0, 0);
 ctx.clearRect(0, 0, canvas.width, canvas.height);
-// Random halo sparkles around cursor inside spinner frame only
+// Random halo sparkles around cursor inside spinner frame
 for (let gx = 18; gx < canvas.width; gx += 18) {
 for (let gy = 18; gy < canvas.height; gy += 18) {
 const dist = Math.hypot(gx - hoverX, gy - hoverY);
 const inHalo = dist >= 22 && dist <= 105;
 const timeBucket = Math.floor(now / 110);
 const hash = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233 + timeBucket * 43.12) * 43758.5453) % 1;
-const isSparkle = inHalo && hash > 0.78;
-if (isSparkle) {
+if (inHalo && hash > 0.78) {
 const fade = 1 - (dist - 22) / 83;
 ctx.fillStyle = "rgba(255, 255, 255, " + (0.35 + fade * 0.65).toFixed(2) + ")";
 ctx.fillRect(gx - 0.5, gy - 0.5, 2.4, 2.4);
@@ -688,7 +769,7 @@ ctx.fillRect(gx, gy, 1.3, 1.3);
 }
 }
 }
-// Raised outer launch rim (y = -36) + inner/outer spoke boundaries (y = 0)
+// Raised outer launch rim + spoke boundary rings
 const ringSpecs = new Array(
 { r: rimR, y: -36, col: "#454f56", w: 1.6 },
 { r: outerR, y: 0, col: "#32393e", w: 1.4 },
@@ -706,116 +787,48 @@ else ctx.lineTo(p.sx, p.sy);
 }
 ctx.stroke();
 });
-
-      // Project baked flat wheel texture slice-by-slice in true 3D perspective
-      for (let i = 0; i < SLOT_COUNT; i++) {
-        const a0 = currentRingAngle + (i - 0.5) * STEP_ANGLE;
-        const a1 = currentRingAngle + (i + 0.5) * STEP_ANGLE;
-        const aMid = currentRingAngle + i * STEP_ANGLE;
-
-        const pIn0 = project3D(Math.cos(a0) * innerR, 0, Math.sin(a0) * innerR);
-        const pOut0 = project3D(Math.cos(a0) * outerR, 0, Math.sin(a0) * outerR);
-        const pOut1 = project3D(Math.cos(a1) * outerR, 0, Math.sin(a1) * outerR);
-        const pIn1 = project3D(Math.cos(a1) * innerR, 0, Math.sin(a1) * innerR);
-        const pMid = project3D(Math.cos(aMid) * midR, 0, Math.sin(aMid) * midR);
-
-        // Clip to the 3D trapezoidal pocket quad
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(pIn0.sx, pIn0.sy);
-        ctx.lineTo(pOut0.sx, pOut0.sy);
-        ctx.lineTo(pOut1.sx, pOut1.sy);
-        ctx.lineTo(pIn1.sx, pIn1.sy);
-        ctx.closePath();
-        ctx.clip();
-
-        // Map local tangent & radial basis vectors at pocket center
-        const tx = Math.cos(aMid + Math.PI / 2);
-        const tz = Math.sin(aMid + Math.PI / 2);
-        const rx = Math.cos(aMid);
-        const rz = Math.sin(aMid);
-
-        const pTan = project3D(Math.cos(aMid) * midR + tx, 0, Math.sin(aMid) * midR + tz);
-        const pRad = project3D(Math.cos(aMid) * midR + rx, 0, Math.sin(aMid) * midR + rz);
-
-        const texAngle = i * STEP_ANGLE;
-        const texX = 256 + Math.cos(texAngle) * 192;
-        const texY = 256 + Math.sin(texAngle) * 192;
-
-        ctx.setTransform(
-          pTan.sx - pMid.sx,
-          pTan.sy - pMid.sy,
-          pRad.sx - pMid.sx,
-          pRad.sy - pMid.sy,
-          pMid.sx,
-          pMid.sy
-        );
-        ctx.rotate(-(texAngle + Math.PI / 2));
-        ctx.drawImage(wheelTex, -texX, -texY);
-        ctx.restore();
-      }
-  
-// Draw spokes & radially oriented numbers locked firmly to true 3D perspective
-    const wheelTex = document.createElement("canvas");
-    wheelTex.width = 512;
-    wheelTex.height = 512;
-
-    function bakeFlatWheel(highlightIdx) {
-      const wCtx = wheelTex.getContext("2d");
-      const cx = 256;
-      const cy = 256;
-      wCtx.clearRect(0, 0, 512, 512);
-
-      wCtx.save();
-      wCtx.beginPath();
-      wCtx.arc(cx, cy, 225, 0, Math.PI * 2);
-      wCtx.arc(cx, cy, 160, 0, Math.PI * 2, true);
-      wCtx.fillStyle = "rgba(17, 21, 23, 0.72)";
-      wCtx.fill();
-      wCtx.restore();
-
-      for (let i = 0; i < SLOT_COUNT; i++) {
-        const spokeA = (i - 0.5) * STEP_ANGLE;
-        const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
-        const isSplice = highlightIdx >= 0 && (i === highlightIdx || prevSlot === highlightIdx);
-
-        wCtx.save();
-        wCtx.strokeStyle = isSplice ? "#ff7b29" : "#2f373d";
-        wCtx.lineWidth = isSplice ? 3.4 : 1.5;
-        if (isSplice) {
-          wCtx.shadowBlur = 10;
-          wCtx.shadowColor = "#ff7b29";
-        }
-        wCtx.beginPath();
-        wCtx.moveTo(cx + Math.cos(spokeA) * 160, cy + Math.sin(spokeA) * 160);
-        wCtx.lineTo(cx + Math.cos(spokeA) * 225, cy + Math.sin(spokeA) * 225);
-        wCtx.stroke();
-        wCtx.restore();
-
-        const a = i * STEP_ANGLE;
-        const val = SLOTS[i];
-        const isEven = i % 2 === 0;
-        let col = isEven ? "#38bdf8" : "#ff7b29";
-        if (val === "0") col = "#ef4444";
-        else if (val === "00") col = "#facc15";
-        else if (val === "000") col = "#64c855";
-        if (highlightIdx === i) col = "#ffffff";
-
-        wCtx.save();
-        wCtx.translate(cx + Math.cos(a) * 192, cy + Math.sin(a) * 192);
-        wCtx.rotate(a + Math.PI / 2);
-        wCtx.fillStyle = col;
-        wCtx.font = "900 15px 'Arial Black', monospace";
-        wCtx.textAlign = "center";
-        wCtx.textBaseline = "middle";
-        wCtx.fillText(val, 0, 0);
-        wCtx.restore();
-      }
-    }
-    bakeFlatWheel(-1);
-  
+// Project baked flat wheel texture slice-by-slice in true 3D perspective
+for (let i = 0; i < SLOT_COUNT; i++) {
+const a0 = currentRingAngle + (i - 0.5) * STEP_ANGLE;
+const a1 = currentRingAngle + (i + 0.5) * STEP_ANGLE;
+const aMid = currentRingAngle + i * STEP_ANGLE;
+const pIn0 = project3D(Math.cos(a0) * innerR, 0, Math.sin(a0) * innerR);
+const pOut0 = project3D(Math.cos(a0) * outerR, 0, Math.sin(a0) * outerR);
+const pOut1 = project3D(Math.cos(a1) * outerR, 0, Math.sin(a1) * outerR);
+const pIn1 = project3D(Math.cos(a1) * innerR, 0, Math.sin(a1) * innerR);
+const pMid = project3D(Math.cos(aMid) * midR, 0, Math.sin(aMid) * midR);
+ctx.save();
+ctx.beginPath();
+ctx.moveTo(pIn0.sx, pIn0.sy);
+ctx.lineTo(pOut0.sx, pOut0.sy);
+ctx.lineTo(pOut1.sx, pOut1.sy);
+ctx.lineTo(pIn1.sx, pIn1.sy);
+ctx.closePath();
+ctx.clip();
+const tx = Math.cos(aMid + Math.PI / 2);
+const tz = Math.sin(aMid + Math.PI / 2);
+const rx = Math.cos(aMid);
+const rz = Math.sin(aMid);
+const pTan = project3D(Math.cos(aMid) * midR + tx, 0, Math.sin(aMid) * midR + tz);
+const pRad = project3D(Math.cos(aMid) * midR + rx, 0, Math.sin(aMid) * midR + rz);
+const texAngle = i * STEP_ANGLE;
+const texX = 256 + Math.cos(texAngle) * 192;
+const texY = 256 + Math.sin(texAngle) * 192;
+ctx.setTransform(
+pTan.sx - pMid.sx,
+pTan.sy - pMid.sy,
+pRad.sx - pMid.sx,
+pRad.sy - pMid.sy,
+pMid.sx,
+pMid.sy
+);
+ctx.rotate(-(texAngle + Math.PI / 2));
+ctx.drawImage(wheelTex, -texX, -texY);
+ctx.restore();
+}
+// Reset transform before drawing ball, diagnostics, and starbursts
+ctx.setTransform(1, 0, 0, 1, 0, 0);
 const pBall = project3D(Math.cos(ballAngle) * ballRadius, ballY, Math.sin(ballAngle) * ballRadius);
-// Diagnostics Mode: Neutral Three-Body Triangulation & Telemetry Overlay
 if (diagnosticsOn) {
 const anchorAngle1 = isSpinning ? (now * 0.0014) : (ballAngle - 0.68);
 const anchorAngle2 = isSpinning ? (-now * 0.0009 + 2.1) : (ballAngle + 0.68);
@@ -848,7 +861,7 @@ ctx.textAlign = "left";
 ctx.fillText("DIAG: " + stageLabel + " | R=" + Math.round(ballRadius) + " | Y=" + Math.round(ballY), 12, 18);
 ctx.restore();
 }
-// Draw glowing pinpoint white marker (Body 1)
+// Glowing pinpoint white marker
 const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
 ctx.save();
 ctx.globalAlpha = blink;
@@ -859,7 +872,6 @@ ctx.beginPath();
 ctx.arc(pBall.sx, pBall.sy, Math.max(4, 6.2 * pBall.scale), 0, Math.PI * 2);
 ctx.fill();
 ctx.restore();
-// Ghost number rise -> star explosion
 if (ghostAnim) {
 const gElapsed = now - ghostAnim.start;
 const gt = gElapsed / ghostAnim.duration;
@@ -885,7 +897,6 @@ spawnStarBurst(ghostAnim.x, ghostAnim.y - 68, ghostAnim.z);
 if (gt >= 1) ghostAnim = null;
 }
 }
-// 3D Starburst sparks
 for (let i = starParticles.length - 1; i >= 0; i--) {
 const sp = starParticles[i];
 sp.x += sp.vx;
@@ -948,9 +959,17 @@ layerBtn.addEventListener("click", () => {
 const isOpen = selectOverlay.classList.toggle("open");
 layerBtn.classList.toggle("active-toggle", isOpen);
 });
+// Clicking Close resets selection and enters Diagnostics Mode
 document.getElementById("closeOverlayBtn").addEventListener("click", () => {
 selectOverlay.classList.remove("open");
 layerBtn.classList.remove("active-toggle");
+selectedSlots.clear();
+bakeFlatWheel(-1);
+buildSlotPicker();
+diagnosticsOn = true;
+diagBtn.textContent = "Diagnostics: ON";
+diagBtn.classList.add("active-toggle");
+statusBadge.textContent = "DIAG";
 });
 document.getElementById("spinBtn").addEventListener("click", startSpin);
 document.getElementById("resetTiltBtn").addEventListener("click", () => {
