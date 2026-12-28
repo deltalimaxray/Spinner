@@ -463,8 +463,7 @@ spinCtx.fill();
 const vLabel = spinY < -0.25 ? "TOP" : (spinY > 0.25 ? "BACK" : "MID");
 const hLabel = spinX < -0.25 ? "L-ENG" : (spinX > 0.25 ? "R-ENG" : "");
 const tag = (vLabel === "MID" && !hLabel) ? "CENTER" : (vLabel + (hLabel ? " + " + hLabel : ""));
-spinReadout.innerHTML = 'SPIN: ' + tag + '
-[Reset Center]';
+spinReadout.innerHTML = 'SPIN: <strong style="color:#edf1f4;">' + tag + '</strong><br /><span style="color:#38bdf8; cursor:pointer;" id="resetSpinLink">[Reset Center]</span>';
 document.getElementById("resetSpinLink").addEventListener("click", () => {
 spinX = 0;
 spinY = 0;
@@ -504,11 +503,9 @@ p1NameInput.addEventListener("input", updateTelemetry);
 p2NameInput.addEventListener("input", updateTelemetry);
 function updateTelemetry() {
 telemetryLog.innerHTML =
-"Active Player: " + getActivePlayerName() + " (Shared Cue)
-" +
-"First Contact: " + firstTouchLabel + " | Cushions: " + shotCushions + "
-" +
-"Proficiency: " + proficiencyNote;
+  "Active Player: " + getActivePlayerName() + " (Shared Cue)<br />" +
+  "First Contact: " + firstTouchLabel + " | Cushions: " + shotCushions + "<br />" +
+  "Proficiency: " + proficiencyNote;
 }
 function updateStatusBadge() {
 p1ScoreText.textContent = ": " + p1Score;
