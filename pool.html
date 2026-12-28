@@ -297,8 +297,9 @@
             a.y -= ny * overlap * 0.5;
             b.x += nx * overlap * 0.5;
             b.y += ny * overlap * 0.5;
-const dvx = b.vx - a.vx;
-const dvy = b.vy - a.vy;
+
+            const dvx = b.vx - a.vx;
+            const dvy = b.vy - a.vy;
 const impact = dvx * nx + dvy * ny;
 if (impact < 0) {
 a.vx += nx * impact;
@@ -464,6 +465,6 @@ rackTable();
 document.getElementById("rackBtn").addEventListener("click", rackTable);
 rackTable();
 requestAnimationFrame(draw);
-    </script>
-  </body>
+</script>
+</body>
 </html>
