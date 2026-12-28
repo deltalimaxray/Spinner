@@ -410,6 +410,8 @@
         const elapsed = now - spinStartTime;
         const t = Math.min(1, elapsed / spinDuration);
         const eased = easeOutQuart(t);
+        // Normalized instantaneous velocity: 1.0 at peak launch -> 0.0 when stopped
+        var spinSpeed = isSpinning ? Math.pow(1 - t, 2.2) : 0;
 
         currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
         ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
@@ -511,7 +513,7 @@
 
       for (let i = 0; i < drawables.length; i++) {
         const item = drawables[i];
-        if (item.type === "slot") {
+          if (item.type === "slot") {
           const val = SLOTS[item.idx];
           const isEven = item.idx % 2 === 0;
           const isTarget = !isSpinning && item.idx === targetSlotIndex;
@@ -521,27 +523,40 @@
           else if (val === "00") slotColor = "#facc15";
           else if (val === "000") slotColor = "#64c855";
 
-          ctx.fillStyle = isTarget ? "#ffffff" : slotColor;
-          ctx.font = "bold " + Math.max(9, Math.round(11 * item.pMid.scale)) + "px monospace";
+          const activeColor = isTarget ? "#ffffff" : slotColor;
+          const fontSize = Math.max(9, Math.round(11 * item.pMid.scale));
+
+          // Velocity-matched directional motion trail & high-speed glow (only while spinning)
+          if (spinSpeed > 0.03) {
+            const slotAngle = currentRingAngle + item.idx * STEP_ANGLE;
+            const trailSteps = 3;
+            for (let s = trailSteps; s >= 1; s--) {
+              const lagAngle = slotAngle - s * 0.055 * spinSpeed;
+              const pLag = project3D(Math.cos(lagAngle) * midR, 0, Math.sin(lagAngle) * midR);
+              ctx.save();
+              ctx.globalAlpha = (0.28 / s) * spinSpeed;
+              ctx.fillStyle = s === 1 ? "#ffffff" : activeColor;
+              ctx.font = "bold " + fontSize + "px monospace";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(val, pLag.sx, pLag.sy);
+              ctx.restore();
+            }
+          }
+
+          // Primary digit with speed-scaled brightness & bloom
+          ctx.save();
+          ctx.fillStyle = spinSpeed > 0.65 ? "#ffffff" : activeColor;
+          if (spinSpeed > 0.08) {
+            ctx.shadowBlur = Math.round(14 * spinSpeed);
+            ctx.shadowColor = activeColor;
+          }
+          ctx.font = "bold " + fontSize + "px monospace";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(val, item.pMid.sx, item.pMid.sy);
-        } else if (item.type === "spoke") {
-          ctx.save();
-          if (item.isSplice) {
-            ctx.strokeStyle = "#ff7b29";
-            ctx.lineWidth = 2.6;
-            ctx.shadowBlur = 10;
-            ctx.shadowColor = "#ff7b29";
-          } else {
-            ctx.strokeStyle = "#2a3136";
-            ctx.lineWidth = 1;
-          }
-          ctx.beginPath();
-          ctx.moveTo(item.pIn.sx, item.pIn.sy);
-          ctx.lineTo(item.pOut.sx, item.pOut.sy);
-          ctx.stroke();
           ctx.restore();
+        }
           } else {
         const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
           ctx.save();
