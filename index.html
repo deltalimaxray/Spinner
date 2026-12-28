@@ -69,11 +69,13 @@
       font-size: 1.1rem;
       background: var(--bg-input);
       color: var(--accent-blue);
-      border: 1px solid var(--border-color);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 16px 2px rgba(56, 189, 248, 0.35), inset 0 0 8px rgba(56, 189, 248, 0.18);
       padding: 0.3rem 0.85rem;
       border-radius: 6px;
       font-weight: 700;
       font-family: var(--font-mono);
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
     }
 
     .stage-wrap {
@@ -92,6 +94,71 @@
       display: block;
       width: 100%;
       height: 320px;
+    }
+
+    /* Transparent Number-Select Overlay Layer atop Spinner */
+    .select-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 21, 23, 0.76);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0.85rem;
+      z-index: 5;
+      cursor: default;
+    }
+
+    .select-overlay.open {
+      display: flex;
+    }
+
+    .overlay-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.55rem;
+      font-size: 0.78rem;
+      color: var(--accent-blue);
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .slot-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      gap: 0.3rem;
+    }
+
+    @media (max-width: 650px) {
+      .slot-picker-grid { grid-template-columns: repeat(8, 1fr); }
+    }
+
+    .pick-cell {
+      background: rgba(39, 45, 49, 0.85);
+      border: 1px solid #384147;
+      border-radius: 4px;
+      padding: 0.32rem 0.1rem;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .pick-cell:hover {
+      border-color: var(--accent-orange);
+      box-shadow: 0 0 10px rgba(255, 123, 41, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .pick-cell.pinned {
+      background: var(--accent-orange);
+      color: #15191b !important;
+      border-color: #ffffff;
     }
 
     .result-strip {
@@ -170,9 +237,9 @@
       background: var(--bg-input);
       border: 1px solid var(--border-color);
       color: var(--text-main);
-      padding: 0.5rem 1rem;
+      padding: 0.5rem 0.9rem;
       border-radius: 6px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
       transition: border-color 0.2s, box-shadow 0.25s;
@@ -190,8 +257,14 @@
       font-weight: 700;
     }
 
+    button.active-toggle {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.3);
+    }
+
     .hint {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
     }
 
@@ -211,6 +284,7 @@
       border: 1px solid var(--border-color);
       border-radius: 8px;
       padding: 0.75rem;
+      transition: border-color 0.2s;
     }
   </style>
 </head>
@@ -224,6 +298,15 @@
 
       <div class="stage-wrap" id="stageWrap">
         <canvas id="ringCanvas" width="720" height="320"></canvas>
+
+        <!-- Transparent Slot Selection Layer -->
+        <div class="select-overlay" id="selectOverlay">
+          <div class="overlay-header">
+            <span>PIN / INSPECT INDEX SLOT ON 3D RING</span>
+            <button type="button" id="closeOverlayBtn" style="padding:0.2rem 0.6rem; font-size:0.74rem;">Close ✕</button>
+          </div>
+          <div class="slot-picker-grid" id="slotPickerGrid"></div>
+        </div>
       </div>
 
       <div class="result-strip">
@@ -238,9 +321,11 @@
       <div class="controls-row">
         <div class="btn-group">
           <button type="button" class="primary" id="spinBtn">Spin 3D Ring</button>
-          <button type="button" id="resetTiltBtn">Reset 3D Tilt</button>
+          <button type="button" id="diagBtn">Diagnostics: OFF</button>
+          <button type="button" id="layerBtn">Select Number Layer</button>
+          <button type="button" id="resetTiltBtn">Reset Tilt</button>
         </div>
-        <span class="hint">Drag canvas to adjust 3D tilt angle • 39 fixed slots (0, 00, 000, 1–36)</span>
+        <span class="hint">Drag canvas to tilt • 39 slots (0, 00, 000, 1–36)</span>
       </div>
 
       <div class="cube-grid">
@@ -265,85 +350,102 @@
 
   <script>
     const canvas = document.getElementById("ringCanvas");
-    const ctx = canvas.getContext("2d");
-    const statusBadge = document.getElementById("statusBadge");
-    const historyList = document.getElementById("historyList");
-    const cubeKVal = document.getElementById("cubeKVal");
-    const cubeLVal = document.getElementById("cubeLVal");
-    const cubeMVal = document.getElementById("cubeMVal");
-
-    const SLOTS = new Array(
-      "0",   "26", "3",  "35", "12", "28", "7",  "29", "18", "22", "9",  "31", "14",
-      "00",  "20", "1",  "33", "16", "24", "5",  "10", "23", "8",  "30", "11", "36",
-      "000", "13", "27", "6",  "34", "17", "25", "2",  "21", "4",  "19", "15", "32"
-    );
-    const SLOT_COUNT = SLOTS.length;
-    const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
-
-    let tiltX = 1.02;
-    let rotY = 0;
-    let ballAngle = 0;
-    let ballRadius = 192;
-    let ballY = -5;
-
-    const THROW_ORIGINS = new Array(0, 1.05, 2.1, 3.14, 4.19, 5.24);
-
-    let isSpinning = false;
-    let spinStartTime = 0;
-    let spinDuration = 13600;
-    let startRingAngle = 0;
-    let targetRingAngle = 0;
-    let startBallAngle = 0;
-    let targetBallAngle = 0;
-    let targetSlotIndex = 0;
-    let tailDrift = 0;
-    let lastSpokeBucket = -1;
-
-    let ghostAnim = null;
-    const starParticles = new Array();
-    const landedHistory = new Array();
-
-    // Web Audio synthesizers (Rim-Roll Hum + Spoke Pocket Ticks)
-    let audioCtx = null;
-    let rollOsc = null;
-    let rollGain = null;
-
-    function ensureAudio() {
-      if (!audioCtx) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new Ctx();
-      }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-    }
-
-    function startRimRoll() {
-      ensureAudio();
-      stopRimRoll();
-      rollOsc = audioCtx.createOscillator();
-      const filter = audioCtx.createBiquadFilter();
-      rollGain = audioCtx.createGain();
-
-      rollOsc.type = "triangle";
-      rollOsc.frequency.setValueAtTime(175, audioCtx.currentTime);
-
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(520, audioCtx.currentTime);
-
-      rollGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
-
-      rollOsc.connect(filter);
-      filter.connect(rollGain);
-      rollGain.connect(audioCtx.destination);
-      rollOsc.start();
-    }
-
-    function updateRimRoll(rimProgress) {
-      if (!rollOsc || !rollGain || !audioCtx) return;
-      const now = audioCtx.currentTime;
-      rollOsc.frequency.setTargetAtTime(175 - rimProgress * 65, now, 0.04);
-      rollGain.gain.setTargetAtTime(0.14 * (1 - rimProgress * 0.4), now, 0.04);
-    }
-    
+const ctx = canvas.getContext("2d");
+const statusBadge = document.getElementById("statusBadge");
+const historyList = document.getElementById("historyList");
+const cubeKVal = document.getElementById("cubeKVal");
+const cubeLVal = document.getElementById("cubeLVal");
+const cubeMVal = document.getElementById("cubeMVal");
+const selectOverlay = document.getElementById("selectOverlay");
+const slotPickerGrid = document.getElementById("slotPickerGrid");
+const diagBtn = document.getElementById("diagBtn");
+const layerBtn = document.getElementById("layerBtn");
+const SLOTS = new Array(
+"0",   "26", "3",  "35", "12", "28", "7",  "29", "18", "22", "9",  "31", "14",
+"00",  "20", "1",  "33", "16", "24", "5",  "10", "23", "8",  "30", "11", "36",
+"000", "13", "27", "6",  "34", "17", "25", "2",  "21", "4",  "19", "15", "32"
+);
+const SLOT_COUNT = SLOTS.length;
+const STEP_ANGLE = (Math.PI * 2) / SLOT_COUNT;
+let tiltX = 1.02;
+let rotY = 0;
+let ballAngle = 0;
+let ballRadius = 192;
+let ballY = -5;
+const THROW_ORIGINS = new Array(0, 1.05, 2.1, 3.14, 4.19, 5.24);
+let isSpinning = false;
+let diagnosticsOn = false;
+let spinStartTime = 0;
+let spinDuration = 13600;
+let startRingAngle = 0;
+let targetRingAngle = 0;
+let startBallAngle = 0;
+let targetBallAngle = 0;
+let targetSlotIndex = 0;
+let pinnedSlotIndex = -1;
+let tailDrift = 0;
+let lastSpokeBucket = -1;
+let ghostAnim = null;
+const starParticles = new Array();
+const landedHistory = new Array();
+// Build transparent number-select grid overlay
+function buildSlotPicker() {
+slotPickerGrid.innerHTML = "";
+for (let i = 0; i < SLOT_COUNT; i++) {
+const val = SLOTS[i];
+const cell = document.createElement("div");
+cell.className = "pick-cell" + (pinnedSlotIndex === i ? " pinned" : "");
+cell.textContent = val;
+let col = i % 2 === 0 ? "#38bdf8" : "#ff7b29";
+if (val === "0") col = "#ef4444";
+else if (val === "00") col = "#facc15";
+else if (val === "000") col = "#64c855";
+cell.style.color = col;
+cell.addEventListener("click", () => {
+pinnedSlotIndex = pinnedSlotIndex === i ? -1 : i;
+if (!isSpinning && pinnedSlotIndex >= 0) {
+targetSlotIndex = pinnedSlotIndex;
+statusBadge.textContent = "PIN " + SLOTS[pinnedSlotIndex];
+}
+buildSlotPicker();
+});
+slotPickerGrid.appendChild(cell);
+}
+}
+buildSlotPicker();
+// Web Audio synthesizers (Rim-Roll Hum + Spoke Pocket Ticks)
+let audioCtx = null;
+let rollOsc = null;
+let rollGain = null;
+function ensureAudio() {
+if (!audioCtx) {
+const Ctx = window.AudioContext || window.webkitAudioContext;
+audioCtx = new Ctx();
+}
+if (audioCtx.state === "suspended") audioCtx.resume();
+}
+function startRimRoll() {
+ensureAudio();
+stopRimRoll();
+rollOsc = audioCtx.createOscillator();
+const filter = audioCtx.createBiquadFilter();
+rollGain = audioCtx.createGain();
+rollOsc.type = "triangle";
+rollOsc.frequency.setValueAtTime(175, audioCtx.currentTime);
+filter.type = "lowpass";
+filter.frequency.setValueAtTime(520, audioCtx.currentTime);
+rollGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+rollOsc.connect(filter);
+filter.connect(rollGain);
+rollGain.connect(audioCtx.destination);
+rollOsc.start();
+}
+function updateRimRoll(rimProgress) {
+if (!rollOsc || !rollGain || !audioCtx) return;
+const now = audioCtx.currentTime;
+rollOsc.frequency.setTargetAtTime(175 - rimProgress * 65, now, 0.04);
+rollGain.gain.setTargetAtTime(0.14 * (1 - rimProgress * 0.4), now, 0.04);
+}
 function stopRimRoll() {
 if (rollOsc) {
 try { rollOsc.stop(); } catch (e) {}
@@ -394,78 +496,6 @@ scale: scale,
 z: z2
 };
 }
-// Pre-bake flattened 2D disc image with subtle texture compression
-const wheelTex = document.createElement("canvas");
-wheelTex.width = 512;
-wheelTex.height = 512;
-    function bakeFlatWheel(highlightIdx) {
-      const wCtx = wheelTex.getContext("2d");
-      const cx = 256;
-      const cy = 256;
-      wCtx.clearRect(0, 0, 512, 512);
-
-      // Subtle dark backing ring for flattened disc contrast
-      wCtx.save();
-      wCtx.beginPath();
-      wCtx.arc(cx, cy, 225, 0, Math.PI * 2);
-      wCtx.arc(cx, cy, 160, 0, Math.PI * 2, true);
-      wCtx.fillStyle = "rgba(17, 21, 23, 0.65)";
-      wCtx.fill();
-      wCtx.restore();
-
-      // Draw spokes & radially oriented numbers locked to true 3D perspective
-      for (let i = 0; i < SLOT_COUNT; i++) {
-        const spokeA = currentRingAngle + (i - 0.5) * STEP_ANGLE;
-        const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
-        const isSplice = !isSpinning && (i === targetSlotIndex || prevSlot === targetSlotIndex);
-
-        const pIn = project3D(Math.cos(spokeA) * innerR, 0, Math.sin(spokeA) * innerR);
-        const pOut = project3D(Math.cos(spokeA) * outerR, 0, Math.sin(spokeA) * outerR);
-
-        ctx.save();
-        ctx.strokeStyle = isSplice ? "#ff7b29" : "#2f373d";
-        ctx.lineWidth = isSplice ? 2.8 : 1.3;
-        if (isSplice) {
-          ctx.shadowBlur = 10;
-          ctx.shadowColor = "#ff7b29";
-        }
-        ctx.beginPath();
-        ctx.moveTo(pIn.sx, pIn.sy);
-        ctx.lineTo(pOut.sx, pOut.sy);
-        ctx.stroke();
-        ctx.restore();
-
-        const a = currentRingAngle + i * STEP_ANGLE;
-        const pMid = project3D(Math.cos(a) * midR, 0, Math.sin(a) * midR);
-        const pEdge = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
-        const radialAngle = Math.atan2(pEdge.sy - pMid.sy, pEdge.sx - pMid.sx) + Math.PI / 2;
-
-        const val = SLOTS[i];
-        const isEven = i % 2 === 0;
-        let col = isEven ? "#38bdf8" : "#ff7b29";
-        if (val === "0") col = "#ef4444";
-        else if (val === "00") col = "#facc15";
-        else if (val === "000") col = "#64c855";
-        if (!isSpinning && i === targetSlotIndex) col = "#ffffff";
-
-        const fontSize = Math.max(9, Math.round(12 * pMid.scale));
-        ctx.save();
-        ctx.translate(pMid.sx, pMid.sy);
-        ctx.rotate(radialAngle);
-        ctx.scale(1, Math.max(0.35, Math.cos(tiltX)));
-        ctx.fillStyle = col;
-        if (spinSpeed > 0.05) {
-          ctx.shadowBlur = Math.round(14 * spinSpeed);
-          ctx.shadowColor = col;
-        }
-        ctx.font = "900 " + fontSize + "px 'Arial Black', monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(val, 0, 0);
-        ctx.restore();
-      }
-    
-bakeFlatWheel(-1);
 function pascalRow(n) {
 const row = new Array(1);
 row[0] = 1;
@@ -487,23 +517,22 @@ if (document.getElementById("holdMBtn").dataset.hold !== "1") {
 cubeMVal.textContent = "Last 5: " + landedHistory.slice(-5).join(" → ");
 }
 }
-    function renderTicker() {
-      historyList.innerHTML = "";
-      for (let copy = 0; copy < 2; copy++) {
-        for (let i = 0; i < landedHistory.length; i++) {
-          const numSpan = document.createElement("span");
-          numSpan.className = i === landedHistory.length - 1 ? "history-item latest" : "history-item";
-          numSpan.textContent = landedHistory[i];
-          historyList.appendChild(numSpan);
-
-          const sepSpan = document.createElement("span");
-          sepSpan.style.opacity = "0.35";
-          sepSpan.style.color = "#64c855";
-          sepSpan.textContent = "•";
-          historyList.appendChild(sepSpan);
-        }
-      }
-    }
+function renderTicker() {
+historyList.innerHTML = "";
+for (let copy = 0; copy < 2; copy++) {
+for (let i = 0; i < landedHistory.length; i++) {
+const numSpan = document.createElement("span");
+numSpan.className = i === landedHistory.length - 1 ? "history-item latest" : "history-item";
+numSpan.textContent = landedHistory[i];
+historyList.appendChild(numSpan);
+const sepSpan = document.createElement("span");
+sepSpan.style.opacity = "0.35";
+sepSpan.style.color = "#64c855";
+sepSpan.textContent = "•";
+historyList.appendChild(sepSpan);
+}
+}
+}
 function triggerStarExplosion(worldX, worldY, worldZ, labelText) {
 ghostAnim = {
 x: worldX,
@@ -537,9 +566,10 @@ color: colors[i % colors.length]
 }
 function startSpin() {
 if (isSpinning) return;
+selectOverlay.classList.remove("open");
+layerBtn.classList.remove("active-toggle");
 isSpinning = true;
 spinStartTime = performance.now();
-bakeFlatWheel(-1);
 const sign = secureRandomIndex(2) === 0 ? -1 : 1;
 const pct = 0.002 + (secureRandomIndex(201) / 100000);
 tailDrift = sign * pct;
@@ -581,23 +611,23 @@ const innerR = 160;
 const midR = (outerR + innerR) / 2;
 let currentRingAngle = startRingAngle;
 let spinSpeed = 0;
-let eased = 1;
+let stageLabel = "IDLE";
 if (isSpinning) {
 const elapsed = now - spinStartTime;
 const t = Math.min(1, elapsed / spinDuration);
-eased = easeOutQuart(t);
+const eased = easeOutQuart(t);
 spinSpeed = Math.pow(1 - t, 2.2);
 currentRingAngle = startRingAngle + (targetRingAngle - startRingAngle) * eased;
 ballAngle = startBallAngle + (targetBallAngle - startBallAngle) * eased;
 if (t < 0.45) {
-// Stage 1: Loom-spool spherical spiral descent along the raised outer dome
+stageLabel = "SPIRAL DESCENT";
 const sp = t / 0.45;
 const domeAngle = sp * (Math.PI * 0.5);
 ballRadius = rimR - Math.sin(domeAngle) * (rimR - outerR);
 ballY = -36 * Math.cos(domeAngle);
 updateRimRoll(sp);
 } else {
-// Stage 2: Fluid hypocycloid cusp weave (k = 5) settling into the target pocket
+stageLabel = "HYPOCYCLOID WEAVE";
 stopRimRoll();
 const ht = (t - 0.45) / 0.55;
 const damp = Math.pow(1 - ht, 1.75);
@@ -622,7 +652,6 @@ stopRimRoll();
 startRingAngle = currentRingAngle % (Math.PI * 2);
 ballRadius = midR;
 ballY = -5;
-bakeFlatWheel(targetSlotIndex);
 const label = SLOTS[targetSlotIndex];
 statusBadge.textContent = label;
 landedHistory.push(label);
@@ -633,7 +662,6 @@ const winAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
 triggerStarExplosion(Math.cos(winAngle) * midR, -8, Math.sin(winAngle) * midR, label);
 }
 } else {
-// Continuous gentle idle spin while waiting
 startRingAngle = (startRingAngle + 0.0045) % (Math.PI * 2);
 currentRingAngle = startRingAngle;
 ballAngle = currentRingAngle + targetSlotIndex * STEP_ANGLE;
@@ -677,35 +705,67 @@ else ctx.lineTo(p.sx, p.sy);
 }
 ctx.stroke();
 });
-// Project the flattened 2D wheel texture onto the tilted 3D plane (y = 0)
-      const pCenter = project3D(0, 0, 0);
-      const pAxisX = project3D(Math.cos(currentRingAngle), 0, Math.sin(currentRingAngle));
-      const pAxisZ = project3D(Math.sin(currentRingAngle), 0, -Math.cos(currentRingAngle));
+// Draw spokes & radially oriented numbers locked firmly to true 3D perspective
+const heldMod = document.getElementById("holdLBtn").dataset.hold === "1";
+const activeMod = (parseInt(SLOTS[targetSlotIndex], 10) || 0) % 3;
+for (let i = 0; i < SLOT_COUNT; i++) {
+const spokeA = currentRingAngle + (i - 0.5) * STEP_ANGLE;
+const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
+const isSplice = !isSpinning && (i === targetSlotIndex || prevSlot === targetSlotIndex);
+const isPinned = i === pinnedSlotIndex;
+const pIn = project3D(Math.cos(spokeA) * innerR, 0, Math.sin(spokeA) * innerR);
+const pOut = project3D(Math.cos(spokeA) * outerR, 0, Math.sin(spokeA) * outerR);
 ctx.save();
-ctx.setTransform(
-pAxisX.sx - pCenter.sx,
-pAxisX.sy - pCenter.sy,
-pAxisZ.sx - pCenter.sx,
-pAxisZ.sy - pCenter.sy,
-pCenter.sx,
-pCenter.sy
-);
+ctx.strokeStyle = (isSplice || isPinned) ? "#ff7b29" : "#2f373d";
+ctx.lineWidth = (isSplice || isPinned) ? 2.8 : 1.3;
+if (isSplice || isPinned) {
+ctx.shadowBlur = 10;
+ctx.shadowColor = "#ff7b29";
+}
+ctx.beginPath();
+ctx.moveTo(pIn.sx, pIn.sy);
+ctx.lineTo(pOut.sx, pOut.sy);
+ctx.stroke();
+ctx.restore();
+const a = currentRingAngle + i * STEP_ANGLE;
+const pMid = project3D(Math.cos(a) * midR, 0, Math.sin(a) * midR);
+const pEdge = project3D(Math.cos(a) * outerR, 0, Math.sin(a) * outerR);
+const radialAngle = Math.atan2(pEdge.sy - pMid.sy, pEdge.sx - pMid.sx) + Math.PI / 2;
+const val = SLOTS[i];
+const isEven = i % 2 === 0;
+let col = isEven ? "#38bdf8" : "#ff7b29";
+if (val === "0") col = "#ef4444";
+else if (val === "00") col = "#facc15";
+else if (val === "000") col = "#64c855";
+if ((!isSpinning && i === targetSlotIndex) || isPinned) col = "#ffffff";
+const dimForMod = heldMod && ((parseInt(val, 10) || 0) % 3 !== activeMod);
+const fontSize = Math.max(9, Math.round(12 * pMid.scale));
+ctx.save();
+ctx.translate(pMid.sx, pMid.sy);
+ctx.rotate(radialAngle);
+ctx.scale(1, Math.max(0.35, Math.cos(tiltX)));
+ctx.globalAlpha = dimForMod ? 0.25 : 1.0;
+ctx.fillStyle = col;
 if (spinSpeed > 0.05) {
 ctx.shadowBlur = Math.round(14 * spinSpeed);
-ctx.shadowColor = "rgba(56, 189, 248, 0.7)";
+ctx.shadowColor = col;
 }
-ctx.drawImage(wheelTex, -256, -256);
+ctx.font = "900 " + fontSize + "px 'Arial Black', monospace";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText(val, 0, 0);
 ctx.restore();
-// Three-Body Anchor Triad: Ball (Body 1) + two ring anchor points (Bodies 2 & 3)
-const triadSpread = isSpinning ? (1.15 - eased * 0.45) : 0.7;
-const anchorAngle1 = currentRingAngle + targetSlotIndex * STEP_ANGLE - triadSpread;
-const anchorAngle2 = currentRingAngle + targetSlotIndex * STEP_ANGLE + triadSpread;
+}
 const pBall = project3D(Math.cos(ballAngle) * ballRadius, ballY, Math.sin(ballAngle) * ballRadius);
+// Diagnostics Mode: Neutral Three-Body Triangulation & Telemetry Overlay
+if (diagnosticsOn) {
+const anchorAngle1 = isSpinning ? (now * 0.0014) : (ballAngle - 0.68);
+const anchorAngle2 = isSpinning ? (-now * 0.0009 + 2.1) : (ballAngle + 0.68);
 const pNode2 = project3D(Math.cos(anchorAngle1) * innerR, 0, Math.sin(anchorAngle1) * innerR);
 const pNode3 = project3D(Math.cos(anchorAngle2) * innerR, 0, Math.sin(anchorAngle2) * innerR);
 ctx.save();
-ctx.strokeStyle = isSpinning ? "rgba(56, 189, 248, 0.32)" : "rgba(255, 123, 41, 0.45)";
-ctx.lineWidth = isSpinning ? 1.2 : 1.6;
+ctx.strokeStyle = isSpinning ? "rgba(56, 189, 248, 0.36)" : "rgba(255, 123, 41, 0.5)";
+ctx.lineWidth = 1.4;
 ctx.beginPath();
 ctx.moveTo(pBall.sx, pBall.sy);
 ctx.lineTo(pNode2.sx, pNode2.sy);
@@ -724,7 +784,12 @@ ctx.beginPath();
 ctx.arc(node.pt.sx, node.pt.sy, Math.max(2.5, 4 * node.pt.scale), 0, Math.PI * 2);
 ctx.fill();
 });
+ctx.fillStyle = "#93a0a8";
+ctx.font = "11px monospace";
+ctx.textAlign = "left";
+ctx.fillText("DIAG: " + stageLabel + " | R=" + Math.round(ballRadius) + " | Y=" + Math.round(ballY), 12, 18);
 ctx.restore();
+}
 // Draw glowing pinpoint white marker (Body 1)
 const blink = 0.78 + 0.22 * Math.sin(now * 0.02);
 ctx.save();
@@ -804,20 +869,31 @@ dragStartY = e.clientY;
 window.addEventListener("mouseup", () => {
 dragging = false;
 });
-      
-    ["holdKBtn", "holdLBtn", "holdMBtn"].forEach((id, idx) => {
-      const letters = new Array("K", "L", "M");
-      const btn = document.getElementById(id);
-      btn.addEventListener("click", () => {
-        const held = btn.dataset.hold === "1";
-        btn.dataset.hold = held ? "0" : "1";
-        btn.textContent = held ? "HOLD " + letters[idx] : "LOCKED " + letters[idx];
-        btn.style.borderColor = held ? "" : "#ff7b29";
-        btn.style.color = held ? "" : "#ff7b29";
-        btn.parentElement.style.borderColor = held ? "#32393e" : "#ff7b29";
-      });
-    });
-      
+["holdKBtn", "holdLBtn", "holdMBtn"].forEach((id, idx) => {
+const letters = new Array("K", "L", "M");
+const btn = document.getElementById(id);
+btn.addEventListener("click", () => {
+const held = btn.dataset.hold === "1";
+btn.dataset.hold = held ? "0" : "1";
+btn.textContent = held ? "HOLD " + letters[idx] : "LOCKED " + letters[idx];
+btn.style.borderColor = held ? "" : "#ff7b29";
+btn.style.color = held ? "" : "#ff7b29";
+btn.parentElement.style.borderColor = held ? "#32393e" : "#ff7b29";
+});
+});
+diagBtn.addEventListener("click", () => {
+diagnosticsOn = !diagnosticsOn;
+diagBtn.textContent = diagnosticsOn ? "Diagnostics: ON" : "Diagnostics: OFF";
+diagBtn.classList.toggle("active-toggle", diagnosticsOn);
+});
+layerBtn.addEventListener("click", () => {
+const isOpen = selectOverlay.classList.toggle("open");
+layerBtn.classList.toggle("active-toggle", isOpen);
+});
+document.getElementById("closeOverlayBtn").addEventListener("click", () => {
+selectOverlay.classList.remove("open");
+layerBtn.classList.remove("active-toggle");
+});
 document.getElementById("spinBtn").addEventListener("click", startSpin);
 document.getElementById("resetTiltBtn").addEventListener("click", () => {
 tiltX = 1.02;
