@@ -249,25 +249,21 @@
 
     // Dual-oscillator FM wave synth synced to the ball's bounce sin wave touching the circle boundaries
     let audioCtx = null;
-    function playWaveTouch(sinVal, progress) {
+    function playPocketTick(intensity) {
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         audioCtx = new Ctx();
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
-
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-
       osc.type = "triangle";
-      const pitch = 940 + Math.abs(sinVal) * 180;
+      const pitch = 920 + Math.random() * 240;
       osc.frequency.setValueAtTime(pitch, now);
       osc.frequency.exponentialRampToValueAtTime(340, now + 0.028);
-
-      gain.gain.setValueAtTime(Math.max(0.02, 0.09 * (1 - progress * 0.65)), now);
+      gain.gain.setValueAtTime(Math.min(0.12, 0.03 + intensity * 0.08), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
-
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start(now);
@@ -387,10 +383,11 @@
         ballY = -5 - Math.abs(sinVal) * 14 * damp;
 
         // Trigger wave-modulated sound each time the sine wave peaks at the inner or outer boundary line
-        const halfCycle = Math.floor((wavePhase + Math.PI / 2) / Math.PI);
-        if (halfCycle !== lastHalfCycle && damp > 0.04) {
-          lastHalfCycle = halfCycle;
-          playWaveTouch(sinVal, t);
+        const relAngle = ((ballAngle - currentRingAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        const spokeBucket = Math.floor(relAngle / STEP_ANGLE);
+        if (spokeBucket !== lastSpokeBucket) {
+          lastSpokeBucket = spokeBucket;
+          playPocketTick(1 - t * 0.65);
         }
 
         if (t >= 1) {
