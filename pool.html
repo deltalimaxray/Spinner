@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2D Canvas Pool, Pyramid &amp; Snooker Physics Sandbox</title>
+  <title>2D Pool, Carom, Pyramid &amp; Snooker Physics Sandbox</title>
   <style>
     :root {
       --bg-body: #15191b;
@@ -30,7 +30,7 @@
       line-height: 1.5;
     }
 
-    .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 1.25rem; }
+    .container { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 1.25rem; }
     .card {
       background-color: var(--bg-card);
       background-image: radial-gradient(rgba(226, 232, 240, 0.14) 1px, transparent 1px);
@@ -69,13 +69,13 @@
       margin-bottom: 1rem;
     }
 
-    canvas {
+    canvas#poolCanvas {
       display: block;
       max-width: 100%;
       background: #111619;
       border: 2px solid #3a4349;
       border-radius: 10px;
-      cursor: crosshair;
+      cursor: default;
     }
 
     .controls-row {
@@ -83,7 +83,7 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.85rem;
     }
 
     .btn-group { display: flex; flex-wrap: wrap; gap: 0.45rem; }
@@ -100,15 +100,40 @@
     }
     button:hover { border-color: var(--accent-orange); }
     button.primary { background: var(--accent-orange); color: #15191b; border-color: var(--accent-orange); font-weight: 700; }
-    button.active-mode { border-color: var(--accent-blue); color: var(--accent-blue); box-shadow: 0 0 12px rgba(56, 189, 248, 0.25); }
-    .hint { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.5rem; }
+    button.active-mode { border-color: var(--accent-blue); color: var(--accent-blue); box-shadow: 0 0 10px rgba(56, 189, 248, 0.22); }
+
+    /* Spin Control Widget (Top, Back/Draw, Left/Right English) */
+    .spin-box {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      background: #14181a;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.4rem 0.75rem;
+    }
+
+    canvas#spinPad {
+      display: block;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .spin-readout {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .hint { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.6rem; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
       <div class="header-row">
-        <div class="title-main" id="tableTitle">GB Pool • US 9-Ball • Russian Pyramid • Snooker</div>
+        <div class="title-main" id="tableTitle">GB Pool • US 9-Ball • Carom • Russian Pyramid • Snooker</div>
         <span class="badge" id="pocketBadge">POCKETED: 0 / 15</span>
       </div>
 
@@ -118,14 +143,24 @@
 
       <div class="controls-row">
         <div class="btn-group">
-          <button type="button" class="active-mode" id="modeGbBtn">GB Pool (50.8mm)</button>
-          <button type="button" id="modeUsBtn">US 9-Ball (57.2mm)</button>
-          <button type="button" id="modeRuBtn">Russian Pyramid (68mm)</button>
-          <button type="button" id="modeSnookerBtn">Snooker (52.5mm)</button>
+          <button type="button" class="active-mode" id="modeGbBtn">GB Pool</button>
+          <button type="button" id="modeUsBtn">US 9-Ball</button>
+          <button type="button" id="modeCaromBtn">Carom (No Pockets)</button>
+          <button type="button" id="modeRuBtn">Russian Pyramid</button>
+          <button type="button" id="modeSnookerBtn">Snooker</button>
           <button type="button" class="primary" id="rackBtn">Re-Rack</button>
         </div>
+
+        <div class="spin-box" title="Click cue ball contact point for Top, Back, and Side English">
+          <canvas id="spinPad" width="44" height="44"></canvas>
+          <div class="spin-readout" id="spinReadout">
+            SPIN: CENTER<br />
+            <span style="color:#38bdf8; cursor:pointer;" id="resetSpinLink">[Reset Center]</span>
+          </div>
+        </div>
       </div>
-      <div class="hint">Crosshair over any target ball, click &amp; pull back to swing cue behind white ball &amp; set power</div>
+
+      <div class="hint">Move cursor fluidly to aim • Click &amp; pull back to draw cue stick proportionally to shot force • Click spin ball to set Top / Back / English</div>
     </div>
   </div>
 
@@ -134,9 +169,14 @@
     const ctx = canvas.getContext("2d");
     const pocketBadge = document.getElementById("pocketBadge");
 
+    const spinPad = document.getElementById("spinPad");
+    const spinCtx = spinPad.getContext("2d");
+    const spinReadout = document.getElementById("spinReadout");
+
     const modeBtns = {
       gb: document.getElementById("modeGbBtn"),
       us: document.getElementById("modeUsBtn"),
+      carom: document.getElementById("modeCaromBtn"),
       ru: document.getElementById("modeRuBtn"),
       snooker: document.getElementById("modeSnookerBtn")
     };
@@ -152,17 +192,21 @@
     let pocketedCount = 0;
     let totalObjectBalls = 15;
     let snookerScore = 0;
+    let caromCushions = 0;
+    let caromHits = new Set();
 
-    // Target-ball crosshair & cue stick aiming state
-    let mouseX = 300;
+    // Fluid free-aiming & force pull-back state
+    let mouseX = 360;
     let mouseY = 150;
-    let hoveredBall = null;
-    let lockedTargetBall = null;
-    let isAiming = false;
-    let dragStartX = 0;
-    let dragStartY = 0;
+    let isPulling = false;
+    let pullStartX = 0;
+    let pullStartY = 0;
+    let pullDistance = 0;
     let aimAngle = 0;
-    let shotPower = 0;
+
+    // Spin control state: spinX (-1 left .. +1 right English), spinY (-1 top/follow .. +1 back/draw)
+    let spinX = 0;
+    let spinY = 0;
 
     const SNOOKER_SPOTS = new Array(
       { name: "Black",  points: 7, x: 662, y: 190 },
@@ -173,158 +217,265 @@
       { name: "Yellow", points: 2, x: 168, y: 238 }
     );
 
-    function updateStatusBadge() {
-      if (currentMode === "snooker") {
-        const redsLeft = balls.filter((b) => b.active && b.isRed).length;
-        pocketBadge.textContent = "SCORE: " + snookerScore + " • REDS: " + redsLeft;
-      } else {
-        pocketBadge.textContent = "POCKETED: " + pocketedCount + " / " + totalObjectBalls;
+    // Pre-bake flattened sprite texture for each ball so numbers stick & roll on the ball surface
+    function bakeBallSprite(b, radius) {
+      const size = Math.ceil(radius * 4);
+      const tex = document.createElement("canvas");
+      tex.width = size;
+      tex.height = size;
+      const tCtx = tex.getContext("2d");
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = radius * 1.85;
+
+      // Base sphere fill with subtle 3D shading
+      const grad = tCtx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.22, b.color);
+      grad.addColorStop(1, b.color);
+
+      tCtx.fillStyle = b.color;
+      tCtx.beginPath();
+      tCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      tCtx.fill();
+
+      // Subtle specular highlight
+      tCtx.fillStyle = "rgba(255, 255, 255, 0.22)";
+      tCtx.beginPath();
+      tCtx.arc(cx - r * 0.28, cy - r * 0.28, r * 0.32, 0, Math.PI * 2);
+      tCtx.fill();
+
+      if (b.stripe) {
+        tCtx.fillStyle = "#f4f6f8";
+        tCtx.beginPath();
+        tCtx.arc(cx, cy, r * 0.58, 0, Math.PI * 2);
+        tCtx.fill();
       }
+
+      if (b.num) {
+        tCtx.fillStyle = b.numColor || (b.num === "8" ? "#ffffff" : "#111315");
+        tCtx.font = "900 " + Math.round(r * 0.88) + "px 'Arial Black', monospace";
+        tCtx.textAlign = "center";
+        tCtx.textBaseline = "middle";
+        tCtx.fillText(b.num, cx, cy + 0.5);
+      }
+
+      if (b.stroke) {
+        tCtx.strokeStyle = b.stroke;
+        tCtx.lineWidth = 1.6;
+        tCtx.beginPath();
+        tCtx.arc(cx, cy, r - 0.8, 0, Math.PI * 2);
+        tCtx.stroke();
+      }
+
+      b.sprite = tex;
     }
 
-    function isSpotClear(sx, sy) {
-      for (let i = 0; i < balls.length; i++) {
-        const b = balls[i];
-        if (b.active && Math.hypot(b.x - sx, b.y - sy) < BALL_R * 2.1) return false;
-      }
-      return true;
+    function drawSpinPad() {
+      spinCtx.clearRect(0, 0, 44, 44);
+      spinCtx.fillStyle = "#e5e9ed";
+      spinCtx.beginPath();
+      spinCtx.arc(22, 22, 20, 0, Math.PI * 2);
+      spinCtx.fill();
+
+      spinCtx.strokeStyle = "rgba(21, 25, 27, 0.2)";
+      spinCtx.lineWidth = 1;
+      spinCtx.beginPath();
+      spinCtx.moveTo(22, 4); spinCtx.lineTo(22, 40);
+      spinCtx.moveTo(4, 22); spinCtx.lineTo(40, 22);
+      spinCtx.stroke();
+
+      const dotX = 22 + spinX * 13;
+      const dotY = 22 + spinY * 13;
+      spinCtx.fillStyle = "#ff7b29";
+      spinCtx.beginPath();
+      spinCtx.arc(dotX, dotY, 3.6, 0, Math.PI * 2);
+      spinCtx.fill();
+
+      const vLabel = spinY < -0.25 ? "TOP" : (spinY > 0.25 ? "BACK" : "MID");
+      const hLabel = spinX < -0.25 ? "L-ENG" : (spinX > 0.25 ? "R-ENG" : "");
+      const tag = (vLabel === "MID" && !hLabel) ? "CENTER" : (vLabel + (hLabel ? " + " + hLabel : ""));
+      spinReadout.innerHTML = 'SPIN: <strong style="color:#edf1f4;">' + tag + '</strong><br /><span style="color:#38bdf8; cursor:pointer;" id="resetSpinLink">[Reset Center]</span>';
+      document.getElementById("resetSpinLink").addEventListener("click", () => {
+        spinX = 0;
+        spinY = 0;
+        drawSpinPad();
+      });
     }
 
-    function respotSnookerColor(ball) {
-      if (isSpotClear(ball.spotX, ball.spotY)) {
-        ball.x = ball.spotX;
-        ball.y = ball.spotY;
-        ball.vx = 0;
-        ball.vy = 0;
-        return;
-      }
-      for (let s = 0; s < SNOOKER_SPOTS.length; s++) {
-        const sp = SNOOKER_SPOTS[s];
-        if (isSpotClear(sp.x, sp.y)) {
-          ball.x = sp.x;
-          ball.y = sp.y;
-          ball.vx = 0;
-          ball.vy = 0;
-          return;
-        }
-      }
-    }
-
-    function buildPockets() {
-      const w = canvas.width;
-      const h = canvas.height;
-      POCKETS = new Array(
-        { x: RAIL, y: RAIL },
-        { x: w / 2, y: RAIL - 2 },
-        { x: w - RAIL, y: RAIL },
-        { x: RAIL, y: h - RAIL },
-        { x: w / 2, y: h - RAIL + 2 },
-        { x: w - RAIL, y: h - RAIL }
-      );
-    }
-
-    function rackTable() {
-      pocketedCount = 0;
-      snookerScore = 0;
-      isAiming = false;
-      lockedTargetBall = null;
-      balls = new Array();
-
-      if (currentMode === "gb") {
-        // GB 7ft Pub Table: Smaller 50.8mm Red & Yellow balls
-        canvas.width = 600;
-        canvas.height = 300;
-        RAIL = 20;
-        BALL_R = 8.2;
-        POCKET_R = 13.5;
-        totalObjectBalls = 15;
-        buildPockets();
-
-        balls.push({ x: 160, y: 150, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true });
-
-        const pattern = new Array(
-          "#ef4444",
-          "#facc15", "#ef4444",
-          "#ef4444", "#111315", "#facc15",
-          "#facc15", "#ef4444", "#facc15", "#ef4444",
-          "#ef4444", "#facc15", "#facc15", "#ef4444", "#facc15"
-        );
-        const startX = 420;
-        const startY = 150;
-        let idx = 0;
-        for (let col = 0; col < 5; col++) {
-          for (let row = 0; row <= col; row++) {
-            balls.push({
-              x: startX + col * (BALL_R * 1.82),
-              y: startY + (row - col * 0.5) * (BALL_R * 2.08),
-              vx: 0, vy: 0,
-              color: pattern[idx],
-              stroke: pattern[idx] === "#111315" ? "#93a0a8" : null,
-              isCue: false, active: true
-            });
-            idx++;
-          }
-        }
-      } else if (currentMode === "us") {
-        // US 9ft Table: Standard 57.2mm balls in 9-Ball Diamond Arrangement
-        canvas.width = 680;
-        canvas.height = 340;
-        RAIL = 22;
-        BALL_R = 10.0;
-        POCKET_R = 17.5;
-        totalObjectBalls = 9;
-        buildPockets();
-
-        balls.push({ x: 185, y: 170, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true });
-
-        // 9-Ball Diamond (1 at apex, 9 in center)
-        const nineBallColors = new Array(
-          { col: "#facc15", num: "1" },
-          { col: "#38bdf8", num: "2" },
-          { col: "#ef4444", num: "3" },
-          { col: "#a855f7", num: "4" },
-          { col: "#facc15", num: "9", stripe: true },
-          { col: "#ff7b29", num: "5" },
-          { col: "#22c55e", num: "6" },
-          { col: "#92400e", num: "7" },
-          { col: "#111315", num: "8", stroke: "#93a0a8" }
-        );
-
-        const diamondOffsets = new Array(
-          { c: 0, r: 0 },
-          { c: 1, r: -0.5 }, { c: 1, r: 0.5 },
-          { c: 2, r: -1.0 }, { c: 2, r: 0 }, { c: 2, r: 1.0 },
-          { c: 3, r: -0.5 }, { c: 3, r: 0.5 },
-          { c: 4, r: 0 }
-        );
-
-        const startX = 465;
-        const startY = 170;
-        for (let i = 0; i < diamondOffsets.length; i++) {
-          const spec = nineBallColors[i];
-          const off = diamondOffsets[i];
-          balls.push({
-            x: startX + off.c * (BALL_R * 1.82),
-            y: startY + off.r * (BALL_R * 2.08),
-            vx: 0, vy: 0,
-            color: spec.col,
-            num: spec.num,
-            stripe: spec.stripe || false,
-            stroke: spec.stroke || null,
-            isCue: false, active: true
-          });
-        }
+    spinPad.addEventListener("mousedown", (e) => {
+      const rect = spinPad.getBoundingClientRect();
+      const px = e.clientX - rect.left - 22;
+const py = e.clientY - rect.top - 22;
+const dist = Math.hypot(px, py);
+const maxR = 13;
+if (dist > maxR) {
+spinX = (px / dist);
+spinY = (py / dist);
+} else {
+spinX = px / maxR;
+spinY = py / maxR;
+}
+drawSpinPad();
+});
+drawSpinPad();
+function updateStatusBadge() {
+if (currentMode === "snooker") {
+const redsLeft = balls.filter((b) => b.active && b.isRed).length;
+pocketBadge.textContent = "SCORE: " + snookerScore + " • REDS: " + redsLeft;
+} else if (currentMode === "carom") {
+pocketBadge.textContent = "CAROM • CUSHIONS: " + caromCushions + " • HITS: " + caromHits.size + "/2";
+} else {
+pocketBadge.textContent = "POCKETED: " + pocketedCount + " / " + totalObjectBalls;
+}
+}
+function isSpotClear(sx, sy) {
+for (let i = 0; i < balls.length; i++) {
+const b = balls[i];
+if (b.active && Math.hypot(b.x - sx, b.y - sy) < BALL_R * 2.1) return false;
+}
+return true;
+}
+function respotSnookerColor(ball) {
+if (isSpotClear(ball.spotX, ball.spotY)) {
+ball.x = ball.spotX;
+ball.y = ball.spotY;
+ball.vx = 0;
+ball.vy = 0;
+return;
+}
+for (let s = 0; s < SNOOKER_SPOTS.length; s++) {
+const sp = SNOOKER_SPOTS[s];
+if (isSpotClear(sp.x, sp.y)) {
+ball.x = sp.x;
+ball.y = sp.y;
+ball.vx = 0;
+ball.vy = 0;
+return;
+}
+}
+}
+function buildPockets() {
+if (currentMode === "carom") {
+POCKETS = new Array();
+return;
+}
+const w = canvas.width;
+const h = canvas.height;
+POCKETS = new Array(
+{ x: RAIL, y: RAIL },
+{ x: w / 2, y: RAIL - 2 },
+{ x: w - RAIL, y: RAIL },
+{ x: RAIL, y: h - RAIL },
+{ x: w / 2, y: h - RAIL + 2 },
+{ x: w - RAIL, y: h - RAIL }
+);
+}
+function rackTable() {
+pocketedCount = 0;
+snookerScore = 0;
+caromCushions = 0;
+caromHits.clear();
+isPulling = false;
+pullDistance = 0;
+balls = new Array();
+if (currentMode === "gb") {
+canvas.width = 600;
+canvas.height = 300;
+RAIL = 20;
+BALL_R = 8.2;
+POCKET_R = 13.5;
+totalObjectBalls = 15;
+buildPockets();
+balls.push({ x: 160, y: 150, vx: 0, vy: 0, color: "#e8ecef", isCue: true, active: true, rollAngle: 0 });
+const pattern = new Array(
+"#ef4444",
+"#facc15", "#ef4444",
+"#ef4444", "#181b1e", "#facc15",
+"#facc15", "#ef4444", "#facc15", "#ef4444",
+"#ef4444", "#facc15", "#facc15", "#ef4444", "#facc15"
+);
+const startX = 420;
+const startY = 150;
+let idx = 0;
+for (let col = 0; col < 5; col++) {
+for (let row = 0; row <= col; row++) {
+balls.push({
+x: startX + col * (BALL_R * 1.82),
+y: startY + (row - col * 0.5) * (BALL_R * 2.08),
+vx: 0, vy: 0,
+color: pattern[idx],
+stroke: pattern[idx] === "#181b1e" ? "#93a0a8" : null,
+isCue: false, active: true, rollAngle: 0
+});
+idx++;
+}
+}
+} else if (currentMode === "us") {
+canvas.width = 680;
+canvas.height = 340;
+RAIL = 22;
+BALL_R = 9.8;
+POCKET_R = 17.0;
+totalObjectBalls = 9;
+buildPockets();
+balls.push({ x: 185, y: 170, vx: 0, vy: 0, color: "#e8ecef", isCue: true, active: true, rollAngle: 0 });
+const nineBallColors = new Array(
+{ col: "#facc15", num: "1" },
+{ col: "#38bdf8", num: "2" },
+{ col: "#ef4444", num: "3" },
+{ col: "#a855f7", num: "4" },
+{ col: "#facc15", num: "9", stripe: true },
+{ col: "#ff7b29", num: "5" },
+{ col: "#22c55e", num: "6" },
+{ col: "#92400e", num: "7" },
+{ col: "#181b1e", num: "8", stroke: "#93a0a8" }
+);
+const diamondOffsets = new Array(
+{ c: 0, r: 0 },
+{ c: 1, r: -0.5 }, { c: 1, r: 0.5 },
+{ c: 2, r: -1.0 }, { c: 2, r: 0 }, { c: 2, r: 1.0 },
+{ c: 3, r: -0.5 }, { c: 3, r: 0.5 },
+{ c: 4, r: 0 }
+);
+const startX = 465;
+const startY = 170;
+for (let i = 0; i < diamondOffsets.length; i++) {
+const spec = nineBallColors[i];
+const off = diamondOffsets[i];
+balls.push({
+x: startX + off.c * (BALL_R * 1.82),
+y: startY + off.r * (BALL_R * 2.08),
+vx: 0, vy: 0,
+color: spec.col,
+num: spec.num,
+stripe: spec.stripe || false,
+stroke: spec.stroke || null,
+isCue: false, active: true, rollAngle: 0
+});
+}
+} else if (currentMode === "carom") {
+// 3-Cushion Carom Table (No Pockets, 61.5mm balls: White, Yellow, Red)
+canvas.width = 680;
+canvas.height = 340;
+RAIL = 22;
+BALL_R = 10.2;
+POCKET_R = 0;
+totalObjectBalls = 2;
+buildPockets();
+balls.push({ x: 185, y: 195, vx: 0, vy: 0, color: "#e8ecef", isCue: true, active: true, rollAngle: 0 });
+balls.push({ x: 185, y: 145, vx: 0, vy: 0, id: "yellow", color: "#facc15", isCue: false, active: true, rollAngle: 0 });
+balls.push({ x: 500, y: 170, vx: 0, vy: 0, id: "red", color: "#ef4444", isCue: false, active: true, rollAngle: 0 });
 } else if (currentMode === "ru") {
-// Russian Pyramid: Large 68mm Ivory Balls & Tight Pockets
+// Refined Russian Pyramid Ball Size (proportional 60mm scale so rack breathes cleanly)
 canvas.width = 720;
 canvas.height = 360;
 RAIL = 22;
-BALL_R = 11.8;
-POCKET_R = 14.2;
+BALL_R = 10.4;
+POCKET_R = 13.5;
 totalObjectBalls = 15;
 buildPockets();
-// Dark-red cue ball + 15 ivory object balls
-balls.push({ x: 185, y: 180, vx: 0, vy: 0, color: "#991b1b", stroke: "#fca5a5", isCue: true, active: true });
+balls.push({ x: 185, y: 180, vx: 0, vy: 0, color: "#991b1b", stroke: "#fca5a5", isCue: true, active: true, rollAngle: 0 });
 const startX = 485;
 const startY = 180;
 let num = 1;
@@ -334,15 +485,15 @@ balls.push({
 x: startX + col * (BALL_R * 1.82),
 y: startY + (row - col * 0.5) * (BALL_R * 2.06),
 vx: 0, vy: 0,
-color: "#f5f0e6",
+color: "#e8e2d5",
 num: String(num++),
 numColor: "#1e2326",
-isCue: false, active: true
+isCue: false, active: true, rollAngle: 0
 });
 }
 }
 } else {
-// Full 12ft Snooker: 52.5mm Balls (15 Reds + 6 Colors)
+// Full 12ft Snooker
 canvas.width = 740;
 canvas.height = 380;
 RAIL = 22;
@@ -352,13 +503,13 @@ totalObjectBalls = 21;
 buildPockets();
 const baulkX = 168;
 const midY = 190;
-balls.push({ x: baulkX - 18, y: midY + 24, vx: 0, vy: 0, color: "#ffffff", isCue: true, active: true });
-balls.push({ x: baulkX, y: midY - 48, vx: 0, vy: 0, color: "#22c55e", points: 3, spotX: baulkX, spotY: midY - 48, isRed: false, isCue: false, active: true });
-balls.push({ x: baulkX, y: midY,      vx: 0, vy: 0, color: "#92400e", points: 4, spotX: baulkX, spotY: midY,      isRed: false, isCue: false, active: true });
-balls.push({ x: baulkX, y: midY + 48, vx: 0, vy: 0, color: "#facc15", points: 2, spotX: baulkX, spotY: midY + 48, isRed: false, isCue: false, active: true });
-balls.push({ x: 370, y: midY, vx: 0, vy: 0, color: "#38bdf8", points: 5, spotX: 370, spotY: midY, isRed: false, isCue: false, active: true });
-balls.push({ x: 528, y: midY, vx: 0, vy: 0, color: "#f472b6", points: 6, spotX: 528, spotY: midY, isRed: false, isCue: false, active: true });
-balls.push({ x: 662, y: midY, vx: 0, vy: 0, color: "#111315", stroke: "#93a0a8", points: 7, spotX: 662, spotY: midY, isRed: false, isCue: false, active: true });
+balls.push({ x: baulkX - 18, y: midY + 24, vx: 0, vy: 0, color: "#e8ecef", isCue: true, active: true, rollAngle: 0 });
+balls.push({ x: baulkX, y: midY - 48, vx: 0, vy: 0, color: "#22c55e", points: 3, spotX: baulkX, spotY: midY - 48, isRed: false, isCue: false, active: true, rollAngle: 0 });
+balls.push({ x: baulkX, y: midY,      vx: 0, vy: 0, color: "#92400e", points: 4, spotX: baulkX, spotY: midY,      isRed: false, isCue: false, active: true, rollAngle: 0 });
+balls.push({ x: baulkX, y: midY + 48, vx: 0, vy: 0, color: "#facc15", points: 2, spotX: baulkX, spotY: midY + 48, isRed: false, isCue: false, active: true, rollAngle: 0 });
+balls.push({ x: 370, y: midY, vx: 0, vy: 0, color: "#38bdf8", points: 5, spotX: 370, spotY: midY, isRed: false, isCue: false, active: true, rollAngle: 0 });
+balls.push({ x: 528, y: midY, vx: 0, vy: 0, color: "#f472b6", points: 6, spotX: 528, spotY: midY, isRed: false, isCue: false, active: true, rollAngle: 0 });
+balls.push({ x: 662, y: midY, vx: 0, vy: 0, color: "#181b1e", stroke: "#93a0a8", points: 7, spotX: 662, spotY: midY, isRed: false, isCue: false, active: true, rollAngle: 0 });
 const redStartX = 548;
 for (let col = 0; col < 5; col++) {
 for (let row = 0; row <= col; row++) {
@@ -369,11 +520,13 @@ vx: 0, vy: 0,
 color: "#ef4444",
 points: 1,
 isRed: true,
-isCue: false, active: true
+isCue: false, active: true, rollAngle: 0
 });
 }
 }
 }
+// Pre-bake flat texture sprite for every ball on the table
+balls.forEach((b) => bakeBallSprite(b, BALL_R));
 updateStatusBadge();
 }
 function allBallsStopped() {
@@ -386,14 +539,28 @@ function stepPhysics() {
 for (let i = 0; i < balls.length; i++) {
 const b = balls[i];
 if (!b.active) continue;
+const speed = Math.hypot(b.vx, b.vy);
 b.x += b.vx;
 b.y += b.vy;
+// Advance surface roll angle proportional to distance rolled so baked numbers stick & rotate
+if (speed > 0.02) {
+b.rollAngle = (b.rollAngle + (speed / BALL_R) * 0.35) % (Math.PI * 2);
+}
+// Apply residual Topspin (follow) / Backspin (draw) axial impulse on cue ball
+if (b.isCue && (Math.abs(b.spinFollow || 0) > 0.01)) {
+b.vx += b.shotDirX * b.spinFollow * 0.14;
+b.vy += b.shotDirY * b.spinFollow * 0.14;
+b.spinFollow *= 0.94;
+}
 b.vx *= FRICTION;
 b.vy *= FRICTION;
 if (Math.hypot(b.vx, b.vy) < 0.04) {
 b.vx = 0;
 b.vy = 0;
+b.spinFollow = 0;
+b.spinEnglish = 0;
 }
+// Pocket check (skipped automatically when POCKETS is empty in Carom mode)
 for (let p = 0; p < POCKETS.length; p++) {
 if (Math.hypot(b.x - POCKETS[p].x, b.y - POCKETS[p].y) < POCKET_R) {
 if (b.isCue) {
@@ -402,6 +569,8 @@ b.x = currentMode === "gb" ? 160 : (currentMode === "snooker" ? 150 : 185);
 b.y = canvas.height / 2;
 b.vx = 0;
 b.vy = 0;
+b.spinFollow = 0;
+b.spinEnglish = 0;
 updateStatusBadge();
 } else if (currentMode === "snooker") {
 snookerScore += b.points || 1;
@@ -421,11 +590,42 @@ updateStatusBadge();
 }
 }
 }
-if (b.x - BALL_R < RAIL) { b.x = RAIL + BALL_R; b.vx = -b.vx * 0.88; }
-if (b.x + BALL_R > canvas.width - RAIL) { b.x = canvas.width - RAIL - BALL_R; b.vx = -b.vx * 0.88; }
-if (b.y - BALL_R < RAIL) { b.y = RAIL + BALL_R; b.vy = -b.vy * 0.88; }
-if (b.y + BALL_R > canvas.height - RAIL) { b.y = canvas.height - RAIL - BALL_R; b.vy = -b.vy * 0.88; }
+// Cushion rebounds with Side-English angle throw
+let hitRail = false;
+const eng = b.isCue ? (b.spinEnglish || 0) : 0;
+if (b.x - BALL_R < RAIL) {
+b.x = RAIL + BALL_R;
+b.vx = -b.vx * 0.88;
+b.vy += eng * Math.abs(b.vx) * 0.28;
+hitRail = true;
 }
+if (b.x + BALL_R > canvas.width - RAIL) {
+b.x = canvas.width - RAIL - BALL_R;
+b.vx = -b.vx * 0.88;
+b.vy -= eng * Math.abs(b.vx) * 0.28;
+hitRail = true;
+}
+if (b.y - BALL_R < RAIL) {
+b.y = RAIL + BALL_R;
+b.vy = -b.vy * 0.88;
+b.vx -= eng * Math.abs(b.vy) * 0.28;
+hitRail = true;
+}
+if (b.y + BALL_R > canvas.height - RAIL) {
+b.y = canvas.height - RAIL - BALL_R;
+b.vy = -b.vy * 0.88;
+b.vx += eng * Math.abs(b.vy) * 0.28;
+hitRail = true;
+}
+if (hitRail && b.isCue) {
+b.spinEnglish *= 0.55;
+if (currentMode === "carom") {
+caromCushions++;
+updateStatusBadge();
+}
+}
+}
+// Elastic ball-to-ball collisions
 for (let i = 0; i < balls.length; i++) {
 for (let j = i + 1; j < balls.length; j++) {
 const a = balls[i];
@@ -450,14 +650,33 @@ a.vx += nx * impact;
 a.vy += ny * impact;
 b.vx -= nx * impact;
 b.vy -= ny * impact;
+// Transfer Follow/Draw spin into cue ball after contact
+if (a.isCue) {
+a.vx += a.shotDirX * (a.spinFollow || 0) * Math.abs(impact) * 0.55;
+a.vy += a.shotDirY * (a.spinFollow || 0) * Math.abs(impact) * 0.55;
+a.spinFollow *= 0.25;
+if (currentMode === "carom" && b.id) {
+caromHits.add(b.id);
+updateStatusBadge();
+}
+} else if (b.isCue) {
+b.vx += b.shotDirX * (b.spinFollow || 0) * Math.abs(impact) * 0.55;
+b.vy += b.shotDirY * (b.spinFollow || 0) * Math.abs(impact) * 0.55;
+b.spinFollow *= 0.25;
+if (currentMode === "carom" && a.id) {
+caromHits.add(a.id);
+updateStatusBadge();
+}
+}
 }
 }
 }
 }
 }
 function drawCueStick(cue, angle, pullDist) {
-const tipGap = BALL_R + 6 + pullDist * 0.45;
-const cueLen = 210;
+// Cue stick retracts smoothly behind white ball strictly proportional to pullDist
+const tipGap = BALL_R + 6 + pullDist * 0.65;
+const cueLen = 215;
 const cos = Math.cos(angle);
 const sin = Math.sin(angle);
 const x1 = cue.x - cos * tipGap;
@@ -465,27 +684,24 @@ const y1 = cue.y - sin * tipGap;
 const x2 = cue.x - cos * (tipGap + cueLen);
 const y2 = cue.y - sin * (tipGap + cueLen);
 ctx.save();
-// Shaft
-ctx.strokeStyle = "#e2c799";
-ctx.lineWidth = 4.5;
+ctx.strokeStyle = "#d9be8f";
+ctx.lineWidth = 4.4;
 ctx.lineCap = "round";
 ctx.beginPath();
 ctx.moveTo(x1, y1);
 ctx.lineTo(x2, y2);
 ctx.stroke();
-// Butt wrap (dark walnut/orange accent)
 const buttX = cue.x - cos * (tipGap + cueLen * 0.58);
 const buttY = cue.y - sin * (tipGap + cueLen * 0.58);
 ctx.strokeStyle = "#ff7b29";
-ctx.lineWidth = 6.2;
+ctx.lineWidth = 6.0;
 ctx.beginPath();
 ctx.moveTo(buttX, buttY);
 ctx.lineTo(x2, y2);
 ctx.stroke();
-// Blue chalk tip
 ctx.fillStyle = "#38bdf8";
 ctx.beginPath();
-ctx.arc(x1, y1, 2.6, 0, Math.PI * 2);
+ctx.arc(x1, y1, 2.5, 0, Math.PI * 2);
 ctx.fill();
 ctx.restore();
 }
@@ -493,7 +709,7 @@ function draw() {
 requestAnimationFrame(draw);
 stepPhysics();
 ctx.clearRect(0, 0, canvas.width, canvas.height);
-// Cushion border
+// Cushion rails
 ctx.strokeStyle = "#273036";
 ctx.lineWidth = 2;
 ctx.strokeRect(RAIL, RAIL, canvas.width - RAIL * 2, canvas.height - RAIL * 2);
@@ -507,8 +723,16 @@ ctx.stroke();
 ctx.beginPath();
 ctx.arc(168, 190, 48, Math.PI * 0.5, Math.PI * 1.5);
 ctx.stroke();
+} else if (currentMode === "carom") {
+// Subtle Carom diamond sights along the rails
+ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+for (let d = 1; d <= 7; d++) {
+const dx = RAIL + ((canvas.width - RAIL * 2) * d) / 8;
+ctx.fillRect(dx - 1.5, RAIL * 0.45, 3, 3);
+ctx.fillRect(dx - 1.5, canvas.height - RAIL * 0.55, 3, 3);
 }
-// Pockets
+}
+// Pockets (none drawn in Carom mode)
 POCKETS.forEach((p) => {
 ctx.fillStyle = "#080a0c";
 ctx.beginPath();
@@ -520,56 +744,21 @@ ctx.stroke();
 });
 const cue = balls[0];
 const readyToShoot = cue && cue.active && allBallsStopped();
-// Hover crosshair detection on object balls
-hoveredBall = null;
-if (readyToShoot && !isAiming) {
-let bestDist = BALL_R * 2.2;
-for (let i = 1; i < balls.length; i++) {
-const ob = balls[i];
-if (!ob.active) continue;
-const d = Math.hypot(mouseX - ob.x, mouseY - ob.y);
-if (d < bestDist) {
-bestDist = d;
-hoveredBall = ob;
+// Fluid free-aiming around white ball (no crosshair or click-lock)
+if (readyToShoot) {
+if (!isPulling) {
+aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
 }
-}
-}
-// Target crosshair reticle on hovered or locked object ball
-const activeTarget = isAiming ? lockedTargetBall : hoveredBall;
-if (activeTarget && activeTarget.active) {
-ctx.save();
-ctx.strokeStyle = isAiming ? "#ff7b29" : "#38bdf8";
-ctx.lineWidth = 1.5;
-ctx.beginPath();
-ctx.arc(activeTarget.x, activeTarget.y, BALL_R + 5, 0, Math.PI * 2);
-ctx.stroke();
-// Crosshair ticks
-const rIn = BALL_R + 2;
-const rOut = BALL_R + 9;
-ctx.beginPath();
-ctx.moveTo(activeTarget.x - rOut, activeTarget.y); ctx.lineTo(activeTarget.x - rIn, activeTarget.y);
-ctx.moveTo(activeTarget.x + rIn, activeTarget.y); ctx.lineTo(activeTarget.x + rOut, activeTarget.y);
-ctx.moveTo(activeTarget.x, activeTarget.y - rOut); ctx.lineTo(activeTarget.x, activeTarget.y - rIn);
-ctx.moveTo(activeTarget.x, activeTarget.y + rIn); ctx.lineTo(activeTarget.x, activeTarget.y + rOut);
-ctx.stroke();
-ctx.restore();
-}
-// Raycasted bank-shot guide & swinging cue stick behind white ball
-if (readyToShoot && (isAiming || hoveredBall)) {
-const previewAngle = isAiming
-? aimAngle
-: Math.atan2(hoveredBall.y - cue.y, hoveredBall.x - cue.x);
-const pullPreview = isAiming ? Math.min(160, shotPower * 9) : 12;
 let rx = cue.x;
 let ry = cue.y;
-let rvx = Math.cos(previewAngle);
-let rvy = Math.sin(previewAngle);
+let rvx = Math.cos(aimAngle);
+let rvy = Math.sin(aimAngle);
 const minX = RAIL + BALL_R;
 const maxX = canvas.width - RAIL - BALL_R;
 const minY = RAIL + BALL_R;
 const maxY = canvas.height - RAIL - BALL_R;
 const points = new Array({ x: rx, y: ry });
-const maxDist = 180 + pullPreview * 2.1;
+const maxDist = 200 + pullDistance * 2.0;
 const stepSize = 3;
 for (let d = 0; d < maxDist; d += stepSize) {
 rx += rvx * stepSize;
@@ -601,53 +790,33 @@ points.push({ x: rx, y: ry });
 }
 ctx.save();
 for (let s = 0; s < points.length - 1; s++) {
-ctx.setLineDash([5, 5]);
-ctx.strokeStyle = s === 0 ? "rgba(56, 189, 248, 0.85)" : "rgba(255, 123, 41, 0.75)";
-ctx.lineWidth = s === 0 ? 1.6 : 1.3;
+ctx.setLineDash(new Array(5, 5));
+ctx.strokeStyle = s === 0 ? "rgba(56, 189, 248, 0.78)" : "rgba(255, 123, 41, 0.7)";
+ctx.lineWidth = s === 0 ? 1.5 : 1.25;
 ctx.beginPath();
 ctx.moveTo(points[s].x, points[s].y);
 ctx.lineTo(points[s + 1].x, points[s + 1].y);
 ctx.stroke();
 }
 const endPt = points[points.length - 1];
-ctx.setLineDash([]);
-ctx.strokeStyle = endPt.target ? "#64c855" : "rgba(255, 123, 41, 0.7)";
-ctx.lineWidth = 1.4;
+ctx.setLineDash(new Array());
+ctx.strokeStyle = endPt.target ? "#64c855" : "rgba(255, 123, 41, 0.65)";
+ctx.lineWidth = 1.3;
 ctx.beginPath();
 ctx.arc(endPt.x, endPt.y, BALL_R, 0, Math.PI * 2);
 ctx.stroke();
 ctx.restore();
-// Draw tapered cue stick behind the white cue ball
-drawCueStick(cue, previewAngle, pullPreview);
+drawCueStick(cue, aimAngle, isPulling ? pullDistance : 0);
 }
-// Draw all balls
+// Render balls using pre-baked rotating sprites (reduced subtle glow)
 balls.forEach((b) => {
-if (!b.active) return;
+if (!b.active || !b.sprite) return;
 ctx.save();
-ctx.fillStyle = b.color;
-ctx.shadowBlur = b.isCue ? 10 : 5;
-ctx.shadowColor = b.stroke || b.color;
-ctx.beginPath();
-ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-ctx.fill();
-if (b.stripe) {
-ctx.fillStyle = "#ffffff";
-ctx.beginPath();
-ctx.arc(b.x, b.y, BALL_R * 0.58, 0, Math.PI * 2);
-ctx.fill();
-}
-if (b.stroke) {
-ctx.strokeStyle = b.stroke;
-ctx.lineWidth = 1.2;
-ctx.stroke();
-}
-if (b.num) {
-ctx.fillStyle = b.numColor || (b.num === "8" ? "#ffffff" : "#111315");
-ctx.font = "bold " + Math.max(7, Math.round(BALL_R * 0.9)) + "px monospace";
-ctx.textAlign = "center";
-ctx.textBaseline = "middle";
-ctx.fillText(b.num, b.x, b.y + 0.5);
-}
+ctx.translate(b.x, b.y);
+ctx.rotate(b.rollAngle || 0);
+ctx.shadowBlur = 3;
+ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+ctx.drawImage(b.sprite, -BALL_R, -BALL_R, BALL_R * 2, BALL_R * 2);
 ctx.restore();
 });
 }
@@ -655,24 +824,13 @@ canvas.addEventListener("mousemove", (e) => {
 const rect = canvas.getBoundingClientRect();
 mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
 mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-if (isAiming) {
+if (isPulling) {
 const cue = balls[0];
-const pullDx = dragStartX - mouseX;
-const pullDy = dragStartY - mouseY;
-const pullDist = Math.hypot(pullDx, pullDy);
-shotPower = Math.min(18, pullDist * 0.12);
-if (lockedTargetBall) {
-// Base aim points directly from cue ball through the locked target ball,
-// while lateral pull lets you fine-tune cut angles smoothly
-const baseAngle = Math.atan2(lockedTargetBall.y - cue.y, lockedTargetBall.x - cue.x);
-if (pullDist > 8) {
-const pullAngle = Math.atan2(pullDy, pullDx);
-const diff = ((pullAngle - baseAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-aimAngle = baseAngle + diff * 0.45;
-} else {
-aimAngle = baseAngle;
-}
-} else if (pullDist > 4) {
+const pullDx = pullStartX - mouseX;
+const pullDy = pullStartY - mouseY;
+pullDistance = Math.min(165, Math.hypot(pullDx, pullDy));
+// Fluidly update aim angle as you steer while pulling back
+if (pullDistance > 6) {
 aimAngle = Math.atan2(pullDy, pullDx);
 }
 }
@@ -683,33 +841,34 @@ mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
 mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
 const cue = balls[0];
 if (!cue || !cue.active || !allBallsStopped()) return;
-isAiming = true;
-dragStartX = mouseX;
-dragStartY = mouseY;
-shotPower = 0;
-// Check if user clicked on a target object ball
-lockedTargetBall = null;
-for (let i = 1; i < balls.length; i++) {
-const ob = balls[i];
-if (ob.active && Math.hypot(mouseX - ob.x, mouseY - ob.y) <= BALL_R * 2.2) {
-lockedTargetBall = ob;
-break;
-}
-}
-aimAngle = lockedTargetBall
-? Math.atan2(lockedTargetBall.y - cue.y, lockedTargetBall.x - cue.x)
-: Math.atan2(mouseY - cue.y, mouseX - cue.x);
+isPulling = true;
+pullStartX = mouseX;
+pullStartY = mouseY;
+pullDistance = 0;
+aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
 });
 window.addEventListener("mouseup", () => {
-if (!isAiming) return;
-isAiming = false;
+if (!isPulling) return;
+isPulling = false;
 const cue = balls[0];
-if (cue && cue.active && shotPower > 0.6) {
-cue.vx = Math.cos(aimAngle) * shotPower;
-cue.vy = Math.sin(aimAngle) * shotPower;
+const power = Math.min(18, pullDistance * 0.115);
+if (cue && cue.active && power > 0.6) {
+const dirX = Math.cos(aimAngle);
+const dirY = Math.sin(aimAngle);
+cue.vx = dirX * power;
+cue.vy = dirY * power;
+cue.shotDirX = dirX;
+cue.shotDirY = dirY;
+// spinY: negative = topspin (follow), positive = backspin (draw)
+cue.spinFollow = -spinY * (power * 0.32);
+cue.spinEnglish = spinX;
+if (currentMode === "carom") {
+caromCushions = 0;
+caromHits.clear();
+updateStatusBadge();
 }
-lockedTargetBall = null;
-shotPower = 0;
+}
+pullDistance = 0;
 });
 function setMode(mode) {
 currentMode = mode;
@@ -720,6 +879,7 @@ rackTable();
 }
 modeBtns.gb.addEventListener("click", () => setMode("gb"));
 modeBtns.us.addEventListener("click", () => setMode("us"));
+modeBtns.carom.addEventListener("click", () => setMode("carom"));
 modeBtns.ru.addEventListener("click", () => setMode("ru"));
 modeBtns.snooker.addEventListener("click", () => setMode("snooker"));
 document.getElementById("rackBtn").addEventListener("click", rackTable);
