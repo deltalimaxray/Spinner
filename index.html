@@ -557,26 +557,44 @@ p: pBall
 drawables.sort((a, b) => b.z - a.z);
 for (let i = 0; i < drawables.length; i++) {
 const item = drawables[i];
-if (item.type === "slot") {
-const val = SLOTS[item.idx];
-const isEven = item.idx % 2 === 0;
-const isTarget = !isSpinning && item.idx === targetSlotIndex;
-let slotColor = isEven ? "#38bdf8" : "#ff7b29";
-if (val === "0") slotColor = "#ef4444";
-else if (val === "00") slotColor = "#facc15";
-else if (val === "000") slotColor = "#64c855";
+        if (item.type === "slot") {
+          const val = SLOTS[item.idx];
+          const isEven = item.idx % 2 === 0;
+          const isTarget = !isSpinning && item.idx === targetSlotIndex;
+
+          let slotColor = isEven ? "#38bdf8" : "#ff7b29";
+          if (val === "0") slotColor = "#ef4444";
+          else if (val === "00") slotColor = "#facc15";
+          else if (val === "000") slotColor = "#64c855";
+
           const activeColor = isTarget ? "#ffffff" : slotColor;
           const fontSize = Math.max(9, Math.round(11 * item.pMid.scale));
-
-          if (spinSpeed > 0.03) {
           const slotAngle = currentRingAngle + item.idx * STEP_ANGLE;
           const pOutDir = project3D(Math.cos(slotAngle) * outerR, 0, Math.sin(slotAngle) * outerR);
           const radialRot = Math.atan2(pOutDir.sy - item.pMid.sy, pOutDir.sx - item.pMid.sx) + Math.PI / 2;
 
+          if (spinSpeed > 0.03) {
+            const trailSteps = 3;
+            for (let s = trailSteps; s >= 1; s--) {
+              const lagAngle = slotAngle - s * 0.055 * spinSpeed;
+              const pLag = project3D(Math.cos(lagAngle) * midR, 0, Math.sin(lagAngle) * midR);
+              ctx.save();
+              ctx.translate(pLag.sx, pLag.sy);
+              ctx.rotate(radialRot);
+              ctx.globalAlpha = (0.34 / s) * spinSpeed;
+              ctx.fillStyle = activeColor;
+              ctx.font = "bold " + fontSize + "px monospace";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(val, 0, 0);
+              ctx.restore();
+            }
+          }
+
           ctx.save();
           ctx.translate(item.pMid.sx, item.pMid.sy);
           ctx.rotate(radialRot);
-          ctx.fillStyle = spinSpeed > 0.65 ? "#ffffff" : activeColor;
+          ctx.fillStyle = activeColor;
           if (spinSpeed > 0.05) {
             ctx.shadowBlur = Math.round(18 * spinSpeed);
             ctx.shadowColor = activeColor;
@@ -586,8 +604,7 @@ else if (val === "000") slotColor = "#64c855";
           ctx.textBaseline = "middle";
           ctx.fillText(val, 0, 0);
           ctx.restore();
-  
-} else if (item.type === "spoke") {
+        } else if (item.type === "spoke") {
 ctx.save();
 if (item.isSplice) {
 ctx.strokeStyle = "#ff7b29";
