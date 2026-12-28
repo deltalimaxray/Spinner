@@ -323,13 +323,13 @@
       const filter = audioCtx.createBiquadFilter();
       rollGain = audioCtx.createGain();
 
-      rollOsc.type = "sawtooth";
-      rollOsc.frequency.setValueAtTime(115, audioCtx.currentTime);
+      rollOsc.type = "triangle";
+      rollOsc.frequency.setValueAtTime(175, audioCtx.currentTime);
 
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(280, audioCtx.currentTime);
+      filter.frequency.setValueAtTime(520, audioCtx.currentTime);
 
-      rollGain.gain.setValueAtTime(0.055, audioCtx.currentTime);
+      rollGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
 
       rollOsc.connect(filter);
       filter.connect(rollGain);
@@ -340,9 +340,10 @@
     function updateRimRoll(rimProgress) {
       if (!rollOsc || !rollGain || !audioCtx) return;
       const now = audioCtx.currentTime;
-      rollOsc.frequency.setTargetAtTime(115 - rimProgress * 42, now, 0.04);
-rollGain.gain.setTargetAtTime(0.055 * (1 - rimProgress * 0.45), now, 0.04);
-}
+      rollOsc.frequency.setTargetAtTime(175 - rimProgress * 65, now, 0.04);
+      rollGain.gain.setTargetAtTime(0.14 * (1 - rimProgress * 0.4), now, 0.04);
+    }
+    
 function stopRimRoll() {
 if (rollOsc) {
 try { rollOsc.stop(); } catch (e) {}
@@ -803,15 +804,20 @@ dragStartY = e.clientY;
 window.addEventListener("mouseup", () => {
 dragging = false;
 });
-["holdKBtn", "holdLBtn", "holdMBtn"].forEach((id, idx) => {
-const letters = new Array("K", "L", "M");
-const btn = document.getElementById(id);
-btn.addEventListener("click", () => {
-const held = btn.dataset.hold === "1";
-btn.dataset.hold = held ? "0" : "1";
-btn.textContent = held ? "HOLD " + letters[idx] : "HELD " + letters[idx];
-});
-});
+      
+    ["holdKBtn", "holdLBtn", "holdMBtn"].forEach((id, idx) => {
+      const letters = new Array("K", "L", "M");
+      const btn = document.getElementById(id);
+      btn.addEventListener("click", () => {
+        const held = btn.dataset.hold === "1";
+        btn.dataset.hold = held ? "0" : "1";
+        btn.textContent = held ? "HOLD " + letters[idx] : "LOCKED " + letters[idx];
+        btn.style.borderColor = held ? "" : "#ff7b29";
+        btn.style.color = held ? "" : "#ff7b29";
+        btn.parentElement.style.borderColor = held ? "#32393e" : "#ff7b29";
+      });
+    });
+      
 document.getElementById("spinBtn").addEventListener("click", startSpin);
 document.getElementById("resetTiltBtn").addEventListener("click", () => {
 tiltX = 1.02;
