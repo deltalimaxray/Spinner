@@ -403,13 +403,15 @@ const cx = 256;
 const cy = 256;
 wCtx.clearRect(0, 0, 512, 512);
 // Subtle dark backing ring for flattened disc contrast
-wCtx.save();
-wCtx.beginPath();
-wCtx.arc(cx, cy, 225, 0, Math.PI * 2);
-wCtx.arc(cx, cy, 160, 0, Math.PI * 2, true);
-wCtx.fillStyle = "rgba(17, 21, 23, 0.65)";
-wCtx.fill();
-wCtx.restore();
+        wCtx.save();
+        wCtx.translate(cx + Math.cos(a) * 192, cy - Math.sin(a) * 192);
+        wCtx.rotate(-a + Math.PI / 2);
+        wCtx.fillStyle = col;
+        wCtx.font = "900 15px 'Arial Black', monospace";
+        wCtx.textAlign = "center";
+        wCtx.textBaseline = "middle";
+        wCtx.fillText(val, 0, 0);
+        wCtx.restore();
 for (let i = 0; i < SLOT_COUNT; i++) {
 const spokeA = (i - 0.5) * STEP_ANGLE;
 const prevSlot = (i - 1 + SLOT_COUNT) % SLOT_COUNT;
@@ -467,13 +469,23 @@ if (document.getElementById("holdMBtn").dataset.hold !== "1") {
 cubeMVal.textContent = "Last 5: " + landedHistory.slice(-5).join(" → ");
 }
 }
-function renderTicker() {
-const itemsHtml = landedHistory.map((val, idx) => {
-const cls = idx === landedHistory.length - 1 ? "history-item latest" : "history-item";
-return '' + val + '•';
-}).join("");
-historyList.innerHTML = itemsHtml + itemsHtml;
-}
+    function renderTicker() {
+      historyList.innerHTML = "";
+      for (let copy = 0; copy < 2; copy++) {
+        for (let i = 0; i < landedHistory.length; i++) {
+          const numSpan = document.createElement("span");
+          numSpan.className = i === landedHistory.length - 1 ? "history-item latest" : "history-item";
+          numSpan.textContent = landedHistory[i];
+          historyList.appendChild(numSpan);
+
+          const sepSpan = document.createElement("span");
+          sepSpan.style.opacity = "0.35";
+          sepSpan.style.color = "#64c855";
+          sepSpan.textContent = "•";
+          historyList.appendChild(sepSpan);
+        }
+      }
+    }
 function triggerStarExplosion(worldX, worldY, worldZ, labelText) {
 ghostAnim = {
 x: worldX,
@@ -648,9 +660,9 @@ else ctx.lineTo(p.sx, p.sy);
 ctx.stroke();
 });
 // Project the flattened 2D wheel texture onto the tilted 3D plane (y = 0)
-const pCenter = project3D(0, 0, 0);
-const pAxisX = project3D(Math.cos(currentRingAngle), 0, Math.sin(currentRingAngle));
-const pAxisZ = project3D(-Math.sin(currentRingAngle), 0, Math.cos(currentRingAngle));
+      const pCenter = project3D(0, 0, 0);
+      const pAxisX = project3D(Math.cos(currentRingAngle), 0, Math.sin(currentRingAngle));
+      const pAxisZ = project3D(Math.sin(currentRingAngle), 0, -Math.cos(currentRingAngle));
 ctx.save();
 ctx.setTransform(
 pAxisX.sx - pCenter.sx,
