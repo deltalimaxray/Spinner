@@ -108,7 +108,7 @@
   <div class="container">
     <div class="card">
       <div class="header-row">
-        <div class="title-main" id="tableTitle">UK Pool • US 9-Ball • Russian Pyramid • Snooker</div>
+        <div class="title-main" id="tableTitle">GB Pool • US 9-Ball • Russian Pyramid • Snooker</div>
         <span class="badge" id="pocketBadge">POCKETED: 0 / 15</span>
       </div>
 
@@ -118,7 +118,7 @@
 
       <div class="controls-row">
         <div class="btn-group">
-          <button type="button" class="active-mode" id="modeUkBtn">UK Pool (50.8mm)</button>
+          <button type="button" class="active-mode" id="modeGbBtn">GB Pool (50.8mm)</button>
           <button type="button" id="modeUsBtn">US 9-Ball (57.2mm)</button>
           <button type="button" id="modeRuBtn">Russian Pyramid (68mm)</button>
           <button type="button" id="modeSnookerBtn">Snooker (52.5mm)</button>
@@ -135,13 +135,13 @@
     const pocketBadge = document.getElementById("pocketBadge");
 
     const modeBtns = {
-      uk: document.getElementById("modeUkBtn"),
+      gb: document.getElementById("modeGbBtn"),
       us: document.getElementById("modeUsBtn"),
       ru: document.getElementById("modeRuBtn"),
       snooker: document.getElementById("modeSnookerBtn")
     };
 
-    let currentMode = "uk";
+    let currentMode = "gb";
     let RAIL = 20;
     let BALL_R = 8.2;
     let POCKET_R = 13.5;
@@ -230,8 +230,8 @@
       lockedTargetBall = null;
       balls = new Array();
 
-      if (currentMode === "uk") {
-        // UK 7ft Pub Table: Smaller 50.8mm Red & Yellow balls
+      if (currentMode === "gb") {
+        // GB 7ft Pub Table: Smaller 50.8mm Red & Yellow balls
         canvas.width = 600;
         canvas.height = 300;
         RAIL = 20;
@@ -398,7 +398,7 @@ for (let p = 0; p < POCKETS.length; p++) {
 if (Math.hypot(b.x - POCKETS[p].x, b.y - POCKETS[p].y) < POCKET_R) {
 if (b.isCue) {
 if (currentMode === "snooker") snookerScore = Math.max(0, snookerScore - 4);
-b.x = currentMode === "uk" ? 160 : (currentMode === "snooker" ? 150 : 185);
+b.x = currentMode === "gb" ? 160 : (currentMode === "snooker" ? 150 : 185);
 b.y = canvas.height / 2;
 b.vx = 0;
 b.vy = 0;
@@ -718,7 +718,7 @@ modeBtns[k].classList.toggle("active-mode", k === mode);
 });
 rackTable();
 }
-modeBtns.uk.addEventListener("click", () => setMode("uk"));
+modeBtns.gb.addEventListener("click", () => setMode("gb"));
 modeBtns.us.addEventListener("click", () => setMode("us"));
 modeBtns.ru.addEventListener("click", () => setMode("ru"));
 modeBtns.snooker.addEventListener("click", () => setMode("snooker"));
