@@ -40,16 +40,11 @@
       gap: 1.25rem;
     }
 
-    .card {
-      position: relative;
-      overflow: hidden;
-      background-color: var(--bg-card);
-      background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
-      background-size: 20px 20px;
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 1.25rem 1.5rem;
-    }
+.card {
+  background-color: var(--bg-card);
+  background-image: radial-gradient(rgba(226, 232, 240, 0.24) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
 
     .header-row {
       display: flex;
@@ -119,23 +114,25 @@
       flex-shrink: 0;
     }
 
-    .ticker-viewport {
-      flex: 1;
-      overflow: hidden;
-      white-space: nowrap;
-      mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-    }
+.ticker-viewport {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+}
+.history-list {
+  display: inline-flex;
+  gap: 0.65rem;
+  white-space: nowrap;
+  will-change: transform;
+  animation: tickerScroll 18s linear infinite;
+}
+.history-item { color: #64c855; opacity: 0.75; }
+.history-item.latest { color: #a3ff8f; font-weight: 700; opacity: 1; text-shadow: 0 0 8px rgba(100, 200, 85, 0.5); }
+@keyframes tickerScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
 
-    .history-list {
-      display: inline-block;
-      color: var(--accent-green);
-      animation: tickerFlowLeft 16s linear infinite;
-    }
-
-    .history-list:hover {
-      animation-play-state: paused;
-    }
 
     @keyframes tickerFlowLeft {
       0% { transform: translateX(0%); }
@@ -232,6 +229,26 @@
         </div>
         <span class="hint">Drag canvas to adjust 3D tilt angle • 36 fixed slots (1–36)</span>
       </div>
+
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.75rem; margin-top:1rem;">
+  <div style="background:#14181a; border:1px solid #32393e; border-radius:8px; padding:0.75rem;">
+    <div style="font-size:0.75rem; color:#38bdf8; font-weight:700;">[CUBE K] PASCAL ROW</div>
+    <div id="cubeKVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">1, 3, 3, 1</div>
+    <button type="button" onclick="this.dataset.hold = this.dataset.hold === '1' ? '0' : '1'; this.textContent = this.dataset.hold === '1' ? 'HELD K' : 'HOLD K';">HOLD K</button>
+  </div>
+  <div style="background:#14181a; border:1px solid #32393e; border-radius:8px; padding:0.75rem;">
+    <div style="font-size:0.75rem; color:#ff7b29; font-weight:700;">[CUBE L] MOD-3 GROUP</div>
+    <div id="cubeLVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">Trine 0 / 1 / 2</div>
+    <button type="button" onclick="this.dataset.hold = this.dataset.hold === '1' ? '0' : '1'; this.textContent = this.dataset.hold === '1' ? 'HELD L' : 'HOLD L';">HOLD L</button>
+  </div>
+  <div style="background:#14181a; border:1px solid #32393e; border-radius:8px; padding:0.75rem;">
+    <div style="font-size:0.75rem; color:#64c855; font-weight:700;">[CUBE M] SEQUENCE LOG</div>
+    <div id="cubeMVal" style="font-family:monospace; font-size:0.85rem; margin:0.4rem 0;">Ready</div>
+    <button type="button" onclick="this.dataset.hold = this.dataset.hold === '1' ? '0' : '1'; this.textContent = this.dataset.hold === '1' ? 'HELD M' : 'HOLD M';">HOLD M</button>
+  </div>
+</div>
+
+      
     </div>
   </div>
   <script>
