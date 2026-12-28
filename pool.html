@@ -330,38 +330,76 @@ audioCtx = new Ctx();
 if (audioCtx.state === "suspended") audioCtx.resume();
 return true;
 }
-function playBallClick(impactSpeed) {
-if (!ensureAudio()) return;
-const vol = Math.min(0.28, Math.max(0.02, impactSpeed * 0.022));
-const now = audioCtx.currentTime;
-const osc = audioCtx.createOscillator();
-const gain = audioCtx.createGain();
-osc.type = "sine";
-osc.frequency.setValueAtTime(2150 + Math.random() * 220, now);
-osc.frequency.exponentialRampToValueAtTime(680, now + 0.024);
-gain.gain.setValueAtTime(vol, now);
-gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-osc.connect(gain);
-gain.connect(audioCtx.destination);
-osc.start(now);
-osc.stop(now + 0.03);
-}
-function playCushionThud(wallSpeed) {
-if (!ensureAudio()) return;
-const vol = Math.min(0.24, Math.max(0.015, wallSpeed * 0.018));
-const now = audioCtx.currentTime;
-const osc = audioCtx.createOscillator();
-const gain = audioCtx.createGain();
-osc.type = "triangle";
-osc.frequency.setValueAtTime(165, now);
-osc.frequency.exponentialRampToValueAtTime(52, now + 0.065);
-gain.gain.setValueAtTime(vol, now);
-gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-osc.connect(gain);
-gain.connect(audioCtx.destination);
-osc.start(now);
-osc.stop(now + 0.075);
-}
+    function playCueStrike(power) {
+      if (!ensureAudio()) return;
+      const now = audioCtx.currentTime;
+      const intensity = Math.min(1, power / 16);
+
+      // Leather tip transient thump
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(310 + intensity * 140, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.032);
+      gain.gain.setValueAtTime(0.08 + intensity * 0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.04);
+    }
+
+    function playBallClick(impactSpeed) {
+      if (!ensureAudio()) return;
+      const intensity = Math.min(1, Math.max(0.08, impactSpeed / 14));
+      const now = audioCtx.currentTime;
+
+      // Dual-partial phenolic resin clack (fundamental + bright harmonic ring)
+      const freqs = [2480 + Math.random() * 180, 4120 + Math.random() * 260];
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = idx === 0 ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.42, now + 0.018);
+
+        const peak = (idx === 0 ? 0.24 : 0.11) * intensity;
+        gain.gain.setValueAtTime(peak, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.025);
+      });
+    }
+
+    function playCushionThud(wallSpeed) {
+      if (!ensureAudio()) return;
+      const intensity = Math.min(1, Math.max(0.06, wallSpeed / 14));
+      const now = audioCtx.currentTime;
+
+      // Damped vulcanized rubber rail thump through low-pass filter
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(135 + intensity * 35, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.085);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(240 + intensity * 180, now);
+
+      gain.gain.setValueAtTime(0.26 * intensity, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.095);
+    }
 let currentMode = "gb";
 let RAIL = 22;
 let BALL_R = 8.2;
@@ -1183,76 +1221,113 @@ return false;
 }
 return true;
 }
-canvas.addEventListener("mousemove", (e) => {
-const rect = canvas.getBoundingClientRect();
-mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-const cue = balls[0];
-if (ballInHand && cue) {
-if (canPlaceCueAt(mouseX, mouseY)) {
-cue.x = mouseX;
-cue.y = mouseY;
-}
-return;
-}
-if (isPulling) {
-const pullDx = pullStartX - mouseX;
-const pullDy = pullStartY - mouseY;
-pullDistance = Math.min(165, Math.hypot(pullDx, pullDy));
-if (pullDistance > 6) {
-aimAngle = Math.atan2(pullDy, pullDx);
-}
-}
-});
-canvas.addEventListener("mousedown", (e) => {
-const rect = canvas.getBoundingClientRect();
-mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-const cue = balls[0];
-if (!cue || !cue.active || !allBallsStopped()) return;
-if (ballInHand) {
-if (canPlaceCueAt(mouseX, mouseY)) {
-cue.x = mouseX;
-cue.y = mouseY;
-ballInHand = false;
-ballInHandBtn.classList.remove("active-mode");
-proficiencyNote = getActivePlayerName() + " Placed Cue Ball";
-updateTelemetry();
-}
-return;
-}
-isPulling = true;
-pullStartX = mouseX;
-pullStartY = mouseY;
-pullDistance = 0;
-aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
-});
-window.addEventListener("mouseup", () => {
-if (!isPulling) return;
-isPulling = false;
-const cue = balls[0];
-const power = Math.min(18, pullDistance * 0.115);
-if (cue && cue.active && power > 0.6) {
-const dirX = Math.cos(aimAngle);
-const dirY = Math.sin(aimAngle);
-shotInProgress = true;
-pottedThisTurn = false;
-fouledThisTurn = false;
-shotCushions = 0;
-firstTouchLabel = "None";
-caromHits.clear();
-proficiencyNote = getActivePlayerName() + " Shot in Motion...";
-cue.vx = dirX * power;
-cue.vy = dirY * power;
-cue.shotDirX = dirX;
-cue.shotDirY = dirY;
-cue.spinFollow = -spinY * (power * 0.42);
-cue.spinEnglish = spinX;
-playBallClick(power * 0.65);
-updateStatusBadge();
-}
-pullDistance = 0;
-});
+    let lockedAimAngle = 0;
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
+      const cue = balls[0];
+      if (ballInHand && cue) {
+        if (canPlaceCueAt(mouseX, mouseY)) {
+          cue.x = mouseX;
+          cue.y = mouseY;
+        }
+        return;
+      }
+
+      if (isPulling) {
+        // Project cursor drag strictly along the backward axis of lockedAimAngle
+        const dragX = mouseX - pullStartX;
+        const dragY = mouseY - pullStartY;
+        const backAxisX = -Math.cos(lockedAimAngle);
+        const backAxisY = -Math.sin(lockedAimAngle);
+        const axialPull = dragX * backAxisX + dragY * backAxisY;
+        pullDistance = Math.max(0, Math.min(165, axialPull));
+        aimAngle = lockedAimAngle;
+      }
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+     if (e.button !== 0) return;
+      const rect = canvas.getBoundingClientRect();
+      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      const cue = balls[0];
+      if (!cue || !cue.active || !allBallsStopped()) return;
+
+      if (ballInHand) {
+        if (canPlaceCueAt(mouseX, mouseY)) {
+          cue.x = mouseX;
+          cue.y = mouseY;
+          ballInHand = false;
+          ballInHandBtn.classList.remove("active-mode");
+          proficiencyNote = getActivePlayerName() + " Placed Cue Ball";
+          updateTelemetry();
+        }
+        return;
+      }
+
+      isPulling = true;
+      pullStartX = mouseX;
+      pullStartY = mouseY;
+      pullDistance = 0;
+      lockedAimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
+      aimAngle = lockedAimAngle;
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isPulling) return;
+      isPulling = false;
+      const cue = balls[0];
+      const power = Math.min(18, pullDistance * 0.115);
+      if (cue && cue.active && power > 0.6) {
+        const dirX = Math.cos(lockedAimAngle);
+        const dirY = Math.sin(lockedAimAngle);
+
+        shotInProgress = true;
+        pottedThisTurn = false;
+        fouledThisTurn = false;
+        shotCushions = 0;
+        firstTouchLabel = "None";
+        caromHits.clear();
+        proficiencyNote = getActivePlayerName() + " Shot in Motion...";
+
+        cue.vx = dirX * power;
+        cue.vy = dirY * power;
+        cue.shotDirX = dirX;
+        cue.shotDirY = dirY;
+
+        cue.spinFollow = -spinY * (power * 0.42);
+        cue.spinEnglish = spinX;
+        playCueStrike(power);
+        updateStatusBadge();
+      }
+      pullDistance = 0;
+    });
+
+        function cancelLockedShot() {
+      if (!isPulling) return;
+      isPulling = false;
+      pullDistance = 0;
+      proficiencyNote = getActivePlayerName() + " Unlocked Aim";
+      updateTelemetry();
+    }
+
+    canvas.addEventListener("contextmenu", (e) => {
+      if (isPulling) {
+        e.preventDefault();
+        cancelLockedShot();
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        cancelLockedShot();
+      }
+    });
+
 ballInHandBtn.addEventListener("click", () => {
 if (!allBallsStopped()) return;
 ballInHand = !ballInHand;
