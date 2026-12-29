@@ -156,12 +156,16 @@
       "00", "27", "10", "25", "29", "12", "8", "19", "31", "18", "6", "21", "33", "16", "4", "23", "35", "14", "2"
     );
 
-    const INT_NUMBERS = new Array( // to be considered (not final numbers, nor colors!) -/
+    const INT_NUMBERS = new Array(
       "0", "000", "00", "1", "13", "36", "24", "3", "15", "34", "22", "5", "17", "32", "20", "7", "11", "30", "26",
       "9", "28", "2", "14", "35", "23", "4", "16", "33", "21", "6", "18", "31", "19", "8", "12", "29", "25", "10", "27"
     );
 
     const RED_SET = new Set(new Array("1", "3", "5", "7", "9", "12", "14", "16", "18", "19", "21", "23", "25", "27", "30", "32", "34", "36"));
+
+    function isGreenZero(str) {
+      return str === "0" || str === "00" || str === "000";
+    }
 
     let audioCtx = null;
     function playTick(freq, gainVal) {
@@ -269,7 +273,7 @@
           const relAngle = ((ballAngle - wheelAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
           settledIndex = Math.floor(relAngle / slice) % count;
           const winStr = activeNumbers[settledIndex];
-          const colorTag = (isGreenZero(winStr)) ? "GREEN" : (RED_SET.has(winStr) ? "RED" : "BLACK");
+          const colorTag = isGreenZero(winStr) ? "GREEN" : (RED_SET.has(winStr) ? "RED" : "BLACK");
           playTick(1100, 0.18);
           resultBadge.textContent = "RESULT: " + winStr + " (" + colorTag + ")";
         }
@@ -299,17 +303,16 @@
       ctx.fill();
 
       // Recessed ball track groove
-      ctx.strokeStyle = "#1c120a";
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(CX, CY, TRACK_R, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 2. Sloped wooden ball apron
-      const apronGrad = ctx.createRadialGradient(CX, CY, POCKET_OUTER_R, CX, CY, APRON_R + 12);
-      apronGrad.addColorStop(0, "#4a331f");
-      apronGrad.addColorStop(1, "#7d5b3b");
-      ctx.fillStyle = apronGrad;
+ctx.strokeStyle = "#1c120a";
+ctx.lineWidth = 10;
+ctx.beginPath();
+ctx.arc(CX, CY, TRACK_R, 0, Math.PI * 2);
+ctx.stroke();
+// 2. Sloped wooden ball apron
+const apronGrad = ctx.createRadialGradient(CX, CY, POCKET_OUTER_R, CX, CY, APRON_R + 12);
+apronGrad.addColorStop(0, "#4a331f");
+apronGrad.addColorStop(1, "#7d5b3b");
+ctx.fillStyle = apronGrad;
 ctx.beginPath();
 ctx.arc(CX, CY, APRON_R + 12, 0, Math.PI * 2);
 ctx.fill();
@@ -334,7 +337,7 @@ ctx.fill();
 ctx.stroke();
 ctx.restore();
 }
-// 4. Rotating pocket rotor head (37 EU or 38 US)
+// 4. Rotating pocket rotor head (37 EU, 38 US, or 39 INT)
 const count = activeNumbers.length;
 const slice = (Math.PI * 2) / count;
 ctx.save();
@@ -344,7 +347,7 @@ for (let i = 0; i < count; i++) {
 const a0 = i * slice;
 const a1 = a0 + slice;
 const numStr = activeNumbers[i];
-ctx.fillStyle = (isGreenZero(numStr)) ? "#1f7a3e" : (RED_SET.has(numStr) ? "#8b1e24" : "#15171a");
+ctx.fillStyle = isGreenZero(numStr) ? "#1f7a3e" : (RED_SET.has(numStr) ? "#8b1e24" : "#15171a");
 ctx.beginPath();
 ctx.moveTo(0, 0);
 ctx.arc(0, 0, POCKET_OUTER_R, a0, a1);
@@ -361,7 +364,7 @@ ctx.stroke();
 ctx.save();
 ctx.rotate(a0 + slice * 0.5);
 ctx.fillStyle = "#f6efe6";
-ctx.font = "700 9.5px monospace";
+ctx.font = numStr === "000" ? "700 8px monospace" : "700 9.5px monospace";
 ctx.textAlign = "center";
 ctx.textBaseline = "middle";
 ctx.fillText(numStr, POCKET_OUTER_R - 11, 0);
@@ -430,20 +433,19 @@ ctx.restore();
 }
 function switchWheelType(type) {
 wheelType = type;
-     activeNumbers = type === "eu" ? EURO_NUMBERS : (type === "us" ? US_NUMBERS : INT_NUMBERS);
-      euBtn.classList.toggle("active-mode", type === "eu");
-      usBtn.classList.toggle("active-mode", type === "us");
-      intBtn.classList.toggle("active-mode", type === "int");
+activeNumbers = type === "eu" ? EURO_NUMBERS : (type === "us" ? US_NUMBERS : INT_NUMBERS);
+euBtn.classList.toggle("active-mode", type === "eu");
+usBtn.classList.toggle("active-mode", type === "us");
+intBtn.classList.toggle("active-mode", type === "int");
 ballActive = false;
 ballSettled = false;
 resultBadge.textContent = type.toUpperCase() + " WHEEL READY";
-    }
-
-    intBtn.addEventListener("click", () => switchWheelType("int"));
+}
 spinBtn.addEventListener("click", launchSpin);
 canvas.addEventListener("click", launchSpin);
 euBtn.addEventListener("click", () => switchWheelType("eu"));
 usBtn.addEventListener("click", () => switchWheelType("us"));
+intBtn.addEventListener("click", () => switchWheelType("int"));
 cutawayBtn.addEventListener("click", () => {
 cutawayMode = !cutawayMode;
 cutawayBtn.textContent = cutawayMode ? "Cutaway: ON" : "Cutaway: OFF";
