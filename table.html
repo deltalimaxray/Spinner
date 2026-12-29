@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Custom Serpentine Roulette Table • Clean 0 + 1–36 Layout</title>
+  <title>Custom Serpentine Roulette Table • 0, ∞, Splits &amp; Corners</title>
   <style>
     :root {
       --bg-body: #110c0d;
@@ -31,13 +31,13 @@
       padding: 1.25rem 0.75rem;
     }
 
-    .container { width: 100%; max-width: 880px; }
+    .container { width: 100%; max-width: 980px; }
 
     .card {
       background-color: var(--bg-card);
       border: 1px solid #6b4e2e;
       border-radius: 14px;
-      padding: 1rem 1.15rem;
+      padding: 1rem 1.25rem;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
     }
 
@@ -73,19 +73,19 @@
 
     .felt-wrapper {
       position: relative;
-      min-width: 680px;
+      min-width: 780px;
       background: radial-gradient(ellipse at 38% 30%, var(--bg-felt-sheen) 0%, var(--bg-felt) 65%, #2b0b0e 100%);
       border: 3px solid var(--gold);
       border-radius: 14px;
-      padding: 0.85rem;
+      padding: 0.95rem;
     }
 
     .felt-board {
       position: relative;
       display: grid;
-      grid-template-columns: 54px repeat(12, 1fr);
-      grid-template-rows: repeat(3, 56px);
-      gap: 6px;
+      grid-template-columns: 58px repeat(12, 1fr) 58px;
+      grid-template-rows: repeat(3, 58px);
+      gap: 7px;
       align-items: stretch;
       justify-items: stretch;
     }
@@ -103,18 +103,24 @@
     .cell.zero-left {
       grid-column: 1;
       grid-row: 1 / 4;
-      border-radius: 26px 8px 8px 26px;
+      border-radius: 28px 8px 8px 28px;
+    }
+
+    .cell.zero-right {
+      grid-column: 14;
+      grid-row: 1 / 4;
+      border-radius: 8px 28px 28px 8px;
     }
 
     .num-circle {
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       font-family: var(--font-mono);
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-weight: 800;
       color: #f6efe6;
       border: 2px solid var(--gold);
@@ -126,10 +132,10 @@
     }
 
     .num-circle.tall-zero {
-      width: 40px;
+      width: 42px;
       height: calc(100% - 14px);
-      border-radius: 20px;
-      font-size: 1.05rem;
+      border-radius: 21px;
+      font-size: 1.2rem;
     }
 
     .num-circle:active { transform: scale(0.93); }
@@ -152,7 +158,7 @@
       margin-left: -11px;
       margin-top: -11px;
       border-radius: 50%;
-      background: rgba(29, 20, 22, 0.92);
+      background: rgba(29, 20, 22, 0.94);
       border: 1.5px solid var(--gold);
       color: var(--gold);
       font-family: var(--font-mono);
@@ -214,8 +220,8 @@
   <div class="container">
     <div class="card">
       <div class="header-row">
-        <div class="title-main">Serpentine Circular Layout • Elongated 0 &amp; Corner Nodes</div>
-        <span class="badge" id="statusBadge">TAP CIRCLES OR CORNERS</span>
+        <div class="title-main">Serpentine Circular Layout • 0, ∞ (00), Zero Splits &amp; Corners</div>
+        <span class="badge" id="statusBadge">TAP CIRCLES, SPLITS OR CORNERS</span>
       </div>
 
       <div class="felt-scroll">
@@ -229,7 +235,7 @@
           <button type="button" class="active-btn" id="filterAllBtn">All (18R / 18B)</button>
           <button type="button" id="filterRedBtn">Reds Only (18)</button>
           <button type="button" id="filterBlackBtn">Blacks Only (18)</button>
-          <button type="button" class="active-btn" id="toggleCornersBtn">Corner Nodes: ON</button>
+          <button type="button" class="active-btn" id="toggleCornersBtn">Splits &amp; Corners: ON</button>
           <button type="button" id="clearBtn">Clear Marks</button>
         </div>
         <div class="summary" id="rowBreakdown">
@@ -248,30 +254,35 @@
     const toggleCornersBtn = document.getElementById("toggleCornersBtn");
     const clearBtn = document.getElementById("clearBtn");
 
-    const RED_SET = new Set(new Array(1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36));
+    const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
-    const GRID = new Array(
-      new Array(5, 6, 7, 12, 13, 18, 19, 24, 25, 30, 31, 32),
-      new Array(4, 8, 9, 11, 14, 17, 20, 23, 26, 28, 29, 33),
-      new Array(3, 2, 1, 10, 15, 16, 21, 22, 27, 36, 35, 34)
-    );
+    const GRID = [,
+ ,
+      [3, 2, 1, 10, 15, 16, 21, 22, 27, 36, 35, 34]
+    ];
 
     let showCorners = true;
     let colorFilter = "all";
     const selectedNumbers = new Set();
-    let activeCornerMembers = new Array();
+    let activeCornerMembers = [];
     let activeCornerId = null;
 
+    function getDisplayGlyph(val) {
+      if (val === "00") return "\u221E"; // ∞ Infinity symbol
+      return String(val);
+    }
+
     function getColorClass(val) {
-      if (val === "0") return "green";
+      if (val === "0" || val === "00") return "green";
       return RED_SET.has(Number(val)) ? "red" : "black";
     }
 
     function makeCircle(val, extraClass) {
       const circle = document.createElement("div");
       const cClass = getColorClass(val);
+      const glyph = getDisplayGlyph(val);
       circle.className = "num-circle " + cClass + (extraClass ? " " + extraClass : "");
-      circle.textContent = String(val);
+      circle.textContent = glyph;
 
       const key = String(val);
       if (selectedNumbers.has(key)) circle.classList.add("selected");
@@ -282,84 +293,115 @@
 
       circle.addEventListener("click", (e) => {
         e.stopPropagation();
-        activeCornerMembers = new Array();
+        activeCornerMembers = [];
         activeCornerId = null;
         if (selectedNumbers.has(key)) selectedNumbers.delete(key);
         else selectedNumbers.add(key);
 
-        statusBadge.textContent = selectedNumbers.size > 0
-          ? "MARKED (" + selectedNumbers.size + "): " + Array.from(selectedNumbers).join(", ")
-          : "TAP CIRCLES OR CORNERS";
+        if (selectedNumbers.size > 0) {
+          const labels = Array.from(selectedNumbers).map((item) => getDisplayGlyph(item));
+          statusBadge.textContent = "MARKED (" + selectedNumbers.size + "): " + labels.join(", ");
+        } else {
+          statusBadge.textContent = "TAP CIRCLES, SPLITS OR CORNERS";
+        }
         renderBoard();
       });
 
       return circle;
     }
 
-    function renderCornerNodes() {
-      if (!showCorners) return;
-      const cellMap = {};
-      feltBoard.querySelectorAll(".cell[data-r][data-c]").forEach((el) => {
-        cellMap[el.dataset.r + "_" + el.dataset.c] = el;
-      });
+    function createHotspotNode(nodeId, x, y, members) {
+      const displayLabels = members.map((m) => getDisplayGlyph(m));
+      const node = document.createElement("div");
+      node.className = "corner-node" + (activeCornerId === nodeId ? " active-corner" : "");
+      node.style.left = x + "px";
+      node.style.top = y + "px";
+      node.textContent = members.length;
+      node.title = (members.length === 2 ? "Split" : "Corner") + " (" + displayLabels.join(", ") + ")";
 
-      for (let b = 0; b < 2; b++) {
-        for (let v = 0; v <= 11; v++) {
-          let members = new Array();
-          let x = 0;
-          let y = 0;
-
-          if (v === 0) {
-            const topRight = cellMap[b + "_0"];
-            const botRight = cellMap[(b + 1) + "_0"];
-            if (!topRight || !botRight) continue;
-            x = topRight.offsetLeft - 3;
-            y = (topRight.offsetTop + topRight.offsetHeight + botRight.offsetTop) / 2;
-            members = new Array("0", String(GRID[b][0]), String(GRID[b + 1][0]));
-          } else {
-            const topLeft = cellMap[b + "_" + (v - 1)];
-            const topRight = cellMap[b + "_" + v];
-            const botLeft = cellMap[(b + 1) + "_" + (v - 1)];
-if (!topLeft || !topRight || !botLeft) continue;
-x = (topLeft.offsetLeft + topLeft.offsetWidth + topRight.offsetLeft) / 2;
-y = (topLeft.offsetTop + topLeft.offsetHeight + botLeft.offsetTop) / 2;
-members = new Array(
-String(GRID[b][v - 1]),
-String(GRID[b][v]),
-String(GRID[b + 1][v - 1]),
-String(GRID[b + 1][v])
-);
-}
-const nodeId = b + "_" + v;
-const node = document.createElement("div");
-node.className = "corner-node" + (activeCornerId === nodeId ? " active-corner" : "");
-node.style.left = x + "px";
-node.style.top = y + "px";
-node.textContent = members.length;
-node.title = "Corner (" + members.join(", ") + ")";
-node.addEventListener("click", (e) => {
-e.stopPropagation();
-if (activeCornerId === nodeId) {
+      node.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (activeCornerId === nodeId) {
 activeCornerId = null;
-activeCornerMembers = new Array();
-statusBadge.textContent = "TAP CIRCLES OR CORNERS";
+activeCornerMembers = [];
+statusBadge.textContent = "TAP CIRCLES, SPLITS OR CORNERS";
 } else {
 activeCornerId = nodeId;
 activeCornerMembers = members;
-statusBadge.textContent = members.length + "-WAY CORNER: " + members.join(" • ");
+const kind = members.length === 2 ? "2-WAY SPLIT: " : members.length + "-WAY CORNER: ";
+statusBadge.textContent = kind + displayLabels.join(" • ");
 }
 renderBoard();
 });
 feltBoard.appendChild(node);
 }
+function renderCornerNodes() {
+if (!showCorners) return;
+const cellMap = {};
+feltBoard.querySelectorAll(".cell[data-r][data-c]").forEach((el) => {
+cellMap[el.dataset.r + "_" + el.dataset.c] = el;
+});
+// 1. 2-Way Splits directly between 0 & 5, 0 & 4, 0 & 3 (left) and ∞ & 32, ∞ & 33, ∞ & 34 (right)
+for (let r = 0; r < 3; r++) {
+const leftCell = cellMap[r + "0"];
+if (leftCell) {
+const lx = leftCell.offsetLeft - 3.5;
+const ly = leftCell.offsetTop + leftCell.offsetHeight / 2;
+createHotspotNode("split_L" + r, lx, ly, ["0", String(GRID[r][0])]);
+}
+const rightCell = cellMap[r + "11"];
+if (rightCell) {
+const rx = rightCell.offsetLeft + rightCell.offsetWidth + 3.5;
+const ry = rightCell.offsetTop + rightCell.offsetHeight / 2;
+createHotspotNode("split_R" + r, rx, ry, [String(GRID[r][11]), "00"]);
+}
+}
+// 2. 3-Way Zero Corners & 4-Way Interior Corners
+for (let b = 0; b < 2; b++) {
+for (let v = 0; v <= 12; v++) {
+let members = [];
+let x = 0;
+let y = 0;
+if (v === 0) {
+const topRight = cellMap[b + "_0"];
+const botRight = cellMap[(b + 1) + "0"];
+if (!topRight || !botRight) continue;
+x = topRight.offsetLeft - 3.5;
+y = (topRight.offsetTop + topRight.offsetHeight + botRight.offsetTop) / 2;
+members = ["0", String(GRID[b][0]), String(GRID[b + 1][0])];
+} else if (v === 12) {
+const topLeft = cellMap[b + "11"];
+const botLeft = cellMap[(b + 1) + "11"];
+if (!topLeft || !botLeft) continue;
+x = topLeft.offsetLeft + topLeft.offsetWidth + 3.5;
+y = (topLeft.offsetTop + topLeft.offsetHeight + botLeft.offsetTop) / 2;
+members = [String(GRID[b][11]), String(GRID[b + 1][11]), "00"];
+} else {
+const topLeft = cellMap[b + "" + (v - 1)];
+const topRight = cellMap[b + "" + v];
+const botLeft = cellMap[(b + 1) + "" + (v - 1)];
+if (!topLeft || !topRight || !botLeft) continue;
+x = (topLeft.offsetLeft + topLeft.offsetWidth + topRight.offsetLeft) / 2;
+y = (topLeft.offsetTop + topLeft.offsetHeight + botLeft.offsetTop) / 2;
+members = [
+String(GRID[b][v - 1]),
+String(GRID[b][v]),
+String(GRID[b + 1][v - 1]),
+String(GRID[b + 1][v])
+];
+}
+createHotspotNode("corner_" + b + "_" + v, x, y, members);
+}
 }
 }
 function renderBoard() {
 feltBoard.innerHTML = "";
+// 1. Elongated left '0' spanning rows 1..3
 const leftCap = document.createElement("div");
 leftCap.className = "cell zero-left";
 leftCap.appendChild(makeCircle("0", "tall-zero"));
 feltBoard.appendChild(leftCap);
+// 2. 3x12 serpentine number grid
 for (let r = 0; r < 3; r++) {
 for (let c = 0; c < 12; c++) {
 const cell = document.createElement("div");
@@ -372,6 +414,12 @@ cell.appendChild(makeCircle(GRID[r][c], ""));
 feltBoard.appendChild(cell);
 }
 }
+// 3. Elongated right '∞' (00) spanning rows 1..3
+const rightCap = document.createElement("div");
+rightCap.className = "cell zero-right";
+rightCap.appendChild(makeCircle("00", "tall-zero"));
+feltBoard.appendChild(rightCap);
+// 4. Overlay interactive 2-way zero splits, 3-way zero corners & 4-way interior corners
 requestAnimationFrame(renderCornerNodes);
 }
 function setFilter(mode) {
@@ -386,15 +434,15 @@ filterRedBtn.addEventListener("click", () => setFilter("red"));
 filterBlackBtn.addEventListener("click", () => setFilter("black"));
 toggleCornersBtn.addEventListener("click", () => {
 showCorners = !showCorners;
-toggleCornersBtn.textContent = showCorners ? "Corner Nodes: ON" : "Corner Nodes: OFF";
+toggleCornersBtn.textContent = showCorners ? "Splits & Corners: ON" : "Splits & Corners: OFF";
 toggleCornersBtn.classList.toggle("active-btn", showCorners);
 renderBoard();
 });
 clearBtn.addEventListener("click", () => {
 selectedNumbers.clear();
-activeCornerMembers = new Array();
+activeCornerMembers = [];
 activeCornerId = null;
-statusBadge.textContent = "TAP CIRCLES OR CORNERS";
+statusBadge.textContent = "TAP CIRCLES, SPLITS OR CORNERS";
 renderBoard();
 });
 window.addEventListener("resize", renderBoard);
