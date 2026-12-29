@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mechanical Roulette Wheel Anatomy Sandbox</title>
+  <style>
+    :root {
+      --bg-body: #110c0d;
+      --bg-card: #1d1416;
+      --bg-input: #2b1d20;
+      --border-color: #6b4e2e;
+      --text-main: #f6efe6;
+      --text-muted: #c2b29f;
+      --accent-gold: #d4b475;
+      --accent-green: #64c855;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container { width: 100%; max-width: 720px; }
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .title-main { font-size: 1.05rem; font-weight: 700; }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--accent-gold);
+    }
+
+    .stage {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    canvas#wheelCanvas {
+      display: block;
+      max-width: 100%;
+      border-radius: 50%;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    button {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent-gold);
+      color: #140e10;
+      border-color: var(--accent-gold);
+    }
+    button:hover { opacity: 0.92; }
+
+    .readout {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header-row">
+        <div class="title-main">Mechanical Roulette Wheel • Bowl, Deflectors &amp; Rotor</div>
+        <span class="badge" id="resultBadge">READY TO SPIN</span>
+      </div>
+
+      <div class="stage">
+        <canvas id="wheelCanvas" width="460" height="460"></canvas>
+      </div>
+
+      <div class="controls">
+        <div style="display:flex; gap:0.5rem;">
+          <button type="button" class="primary" id="spinBtn">Launch Ball &amp; Rotor</button>
+          <button type="button" id="cutawayBtn">Toggle Cutaway View</button>
+        </div>
+        <div class="readout" id="telemetryText">Rotor: Idle | Deflector Hits: 0</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+    const resultBadge = document.getElementById("resultBadge");
+    const telemetryText = document.getElementById("telemetryText");
+    const spinBtn = document.getElementById("spinBtn");
+    const cutawayBtn = document.getElementById("cutawayBtn");
+
+    const EURO_NUMBERS = [
+      0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,
+      5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
+    ];
+    const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+
+    let wheelAngle = 0;
+    let wheelVel = 0;
+    let ballAngle = 0;
+    let ballVel = 0;
+    let ballRadius = 186;
+    let ballActive = false;
+    let ballSettled = false;
+    let settledIndex = -1;
+    let deflectorHits = 0;
+    let cutawayMode = false;
+
+    const CX = 230;
+    const CY = 230;
+    const OUTER_R = 222;
+    const TRACK_R = 186;
+    const APRON_R = 166;
+    const POCKET_OUTER_R = 138;
+    const POCKET_INNER_R = 104;
+
+    function launchSpin() {
+      wheelVel = 0.032 + Math.random() * 0.015;
+      ballAngle = Math.random() * Math.PI * 2;
+      ballVel = -(0.145 + Math.random() * 0.035);
+      ballRadius = TRACK_R;
+      ballActive = true;
+      ballSettled = false;
+      settledIndex = -1;
+      deflectorHits = 0;
+      resultBadge.textContent = "BALL IN TRACK...";
+    }
+
+    function stepPhysics() {
+      wheelAngle = (wheelAngle + wheelVel) % (Math.PI * 2);
+      if (wheelVel > 0.0018) {
+        wheelVel *= 0.9985;
+      }
+
+      if (!ballActive) return;
+
+      if (!ballSettled) {
+        ballAngle += ballVel;
+        ballVel *= 0.992;
+
+        const speed = Math.abs(ballVel);
+        // Drop from upper track onto sloped apron as centrifugal speed decays
+        if (speed < 0.068 && ballRadius > POCKET_INNER_R + 16) {
+          ballRadius -= (0.068 - speed) * 26;
+
+          // Check 8 diamond deflector canoes at r = 152
+          if (Math.abs(ballRadius - 152) < 4.5) {
+            for (let d = 0; d < 8; d++) {
+              const dAng = (d * Math.PI) / 4;
+              const diff = Math.atan2(Math.sin(ballAngle - dAng), Math.cos(ballAngle - dAng));
+              if (Math.abs(diff) < 0.07) {
+                ballVel = -ballVel * (0.45 + Math.random() * 0.25);
+                ballRadius -= 5.5;
+                deflectorHits++;
+                break;
+              }
+            }
+          }
+        }
+
+        // Capture into numbered pocket ring
+        if (ballRadius <= POCKET_OUTER_R - 14) {
+          ballRadius = (POCKET_OUTER_R + POCKET_INNER_R) * 0.5;
+          ballSettled = true;
+          const relAngle = ((ballAngle - wheelAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const slice = (Math.PI * 2) / 37;
+          settledIndex = Math.floor(relAngle / slice) % 37;
+          const winNum = EURO_NUMBERS[settledIndex];
+          const colorTag = winNum === 0 ? "GREEN" : (RED_SET.has(winNum) ? "RED" : "BLACK");
+          resultBadge.textContent = "RESULT: " + winNum + " (" + colorTag + ")";
+        }
+      } else {
+        // Lock ball inside winning pocket fret and rotate with wheel
+        const slice = (Math.PI * 2) / 37;
+        ballAngle = wheelAngle + (settledIndex + 0.5) * slice;
+      }
+
+      telemetryText.textContent =
+        "Rotor: " + (wheelVel * 100).toFixed(2) + " rad/s | Deflector Hits: " + deflectorHits;
+    }
+
+    function drawWheel() {
+      requestAnimationFrame(drawWheel);
+      stepPhysics();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Carved mahogany/walnut outer bowl rim
+      const bowlGrad = ctx.createRadialGradient(CX, CY, APRON_R, CX, CY, OUTER_R);
+      bowlGrad.addColorStop(0, "#5c4028");
+      bowlGrad.addColorStop(0.55, "#3d2918");
+      bowlGrad.addColorStop(0.88, "#6e4e32");
+      bowlGrad.addColorStop(1, "#24170d");
+      ctx.fillStyle = bowlGrad;
+      ctx.beginPath();
+      ctx.arc(CX, CY, OUTER_R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Recessed ball track groove
+      ctx.strokeStyle = "#1c120a";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(CX, CY, TRACK_R, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 2. Sloped wooden ball apron
+      const apronGrad = ctx.createRadialGradient(CX, CY, POCKET_OUTER_R, CX, CY, APRON_R + 12);
+      apronGrad.addColorStop(0, "#4a331f");
+      apronGrad.addColorStop(1, "#7d5b3b");
+      ctx.fillStyle = apronGrad;
+      ctx.beginPath();
+      ctx.arc(CX, CY, APRON_R + 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3. Eight brass diamond ball deflectors (canoes)
+      for (let d = 0; d < 8; d++) {
+        const ang = (d * Math.PI) / 4;
+        const dx = CX + Math.cos(ang) * 152;
+        const dy = CY + Math.sin(ang) * 152;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(ang + (d % 2 === 0 ? 0 : Math.PI / 2));
+        ctx.fillStyle = "#d4b475";
+        ctx.strokeStyle = "#2b1d10";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.lineTo(5, 0);
+        ctx.lineTo(0, 8);
+        ctx.lineTo(-5, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Rotating 37-pocket rotor head
+      const slice = (Math.PI * 2) / 37;
+      ctx.save();
+      ctx.translate(CX, CY);
+      ctx.rotate(wheelAngle);
+
+      for (let i = 0; i < 37; i++) {
+        const a0 = i * slice;
+        const a1 = a0 + slice;
+        const num = EURO_NUMBERS[i];
+
+        ctx.fillStyle = num === 0 ? "#1f7a3e" : (RED_SET.has(num) ? "#8b1e24" : "#15171a");
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, POCKET_OUTER_R, a0, a1);
+        ctx.closePath();
+        ctx.fill();
+
+        // Brass pocket separator fret
+        ctx.strokeStyle = "#d4b475";
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a0) * POCKET_INNER_R, Math.sin(a0) * POCKET_INNER_R);
+        ctx.lineTo(Math.cos(a0) * POCKET_OUTER_R, Math.sin(a0) * POCKET_OUTER_R);
+        ctx.stroke();
+
+        // Number label
+        ctx.save();
+        ctx.rotate(a0 + slice * 0.5);
+        ctx.fillStyle = "#f6efe6";
+        ctx.font = "700 10px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(num), POCKET_OUTER_R - 11, 0);
+        ctx.restore();
+      }
+
+      // Inner brushed wood & brass rotor cone
+const coneGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, POCKET_INNER_R);
+coneGrad.addColorStop(0, "#8c6945");
+coneGrad.addColorStop(0.75, "#593f27");
+coneGrad.addColorStop(1, "#d4b475");
+ctx.fillStyle = coneGrad;
+ctx.beginPath();
+ctx.arc(0, 0, POCKET_INNER_R, 0, Math.PI * 2);
+ctx.fill();
+// 4-Arm brass turret handles
+ctx.strokeStyle = "#e6c98a";
+ctx.lineWidth = 4.5;
+for (let h = 0; h < 4; h++) {
+const ha = (h * Math.PI) / 2;
+ctx.beginPath();
+ctx.moveTo(0, 0);
+ctx.lineTo(Math.cos(ha) * 44, Math.sin(ha) * 44);
+ctx.stroke();
+ctx.fillStyle = "#d4b475";
+ctx.beginPath();
+ctx.arc(Math.cos(ha) * 46, Math.sin(ha) * 46, 5.5, 0, Math.PI * 2);
+ctx.fill();
+}
+// Central brass spindle cap
+ctx.fillStyle = "#f0d79e";
+ctx.beginPath();
+ctx.arc(0, 0, 16, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = "#3d2918";
+ctx.lineWidth = 2;
+ctx.stroke();
+ctx.restore();
+// Optional cutaway cross-section overlay (inspired by diagram)
+if (cutawayMode) {
+ctx.save();
+ctx.fillStyle = "rgba(17, 12, 13, 0.78)";
+ctx.beginPath();
+ctx.moveTo(CX, CY);
+ctx.arc(CX, CY, OUTER_R, Math.PI * 0.35, Math.PI * 0.65);
+ctx.closePath();
+ctx.fill();
+ctx.strokeStyle = "#d4b475";
+ctx.lineWidth = 1.5;
+ctx.setLineDash([4, 4]);
+ctx.stroke();
+ctx.restore();
+}
+// 5. Ivory/ceramic roulette ball
+if (ballActive) {
+const bx = CX + Math.cos(ballAngle) * ballRadius;
+const by = CY + Math.sin(ballAngle) * ballRadius;
+ctx.save();
+ctx.shadowBlur = 4;
+ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+ctx.fillStyle = "#faf6ee";
+ctx.beginPath();
+ctx.arc(bx, by, 6.2, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+}
+spinBtn.addEventListener("click", launchSpin);
+cutawayBtn.addEventListener("click", () => {
+cutawayMode = !cutawayMode;
+cutawayBtn.textContent = cutawayMode ? "Cutaway View: ON" : "Toggle Cutaway View";
+});
+requestAnimationFrame(drawWheel);
+</script>
+</body>
+</html>
