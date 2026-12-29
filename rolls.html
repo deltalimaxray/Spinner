@@ -374,7 +374,7 @@ let winningKey = null;
 let showNodes = true;
 let colorFilter = "all";
 const selectedNumbers = new Set();
-let activeHotspotMembers = [];
+let activeHotspotMembers = new Array[()];
 let activeHotspotId = null;
 const CX = 180;
 const CY = 180;
@@ -572,7 +572,7 @@ if (colorFilter === "red" && cClass !== "red") circle.classList.add("dimmed");
 else if (colorFilter === "black" && cClass !== "black") circle.classList.add("dimmed");
 circle.addEventListener("click", (e) => {
 e.stopPropagation();
-activeHotspotMembers = [];
+activeHotspotMembers = new Array[()];
 activeHotspotId = null;
 if (selectedNumbers.has(key)) selectedNumbers.delete(key);
 else selectedNumbers.add(key);
@@ -601,7 +601,7 @@ node.addEventListener("click", (e) => {
 e.stopPropagation();
 if (activeHotspotId === nodeId) {
 activeHotspotId = null;
-activeHotspotMembers = [];
+activeHotspotMembers = new Array[()];
 statusBadge.textContent = "TAP WHEEL TO SPIN OR TAP FELT";
 } else {
 activeHotspotId = nodeId;
@@ -750,7 +750,7 @@ renderBoard();
 });
 clearBtn.addEventListener("click", () => {
 selectedNumbers.clear();
-activeHotspotMembers = [];
+activeHotspotMembers = new Array[()];
 activeHotspotId = null;
 winningKey = null;
 statusBadge.textContent = "TAP WHEEL TO SPIN OR TAP FELT";
