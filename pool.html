@@ -127,6 +127,7 @@
       border: 2px solid #3a4349;
       border-radius: 12px;
       cursor: crosshair;
+      touch-action: none;
     }
 
     .controls-row {
@@ -330,76 +331,62 @@ audioCtx = new Ctx();
 if (audioCtx.state === "suspended") audioCtx.resume();
 return true;
 }
-    function playCueStrike(power) {
-      if (!ensureAudio()) return;
-      const now = audioCtx.currentTime;
-      const intensity = Math.min(1, power / 16);
-
-      // Leather tip transient thump
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(310 + intensity * 140, now);
-      osc.frequency.exponentialRampToValueAtTime(95, now + 0.032);
-      gain.gain.setValueAtTime(0.08 + intensity * 0.18, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.04);
-    }
-
-    function playBallClick(impactSpeed) {
-      if (!ensureAudio()) return;
-      const intensity = Math.min(1, Math.max(0.08, impactSpeed / 14));
-      const now = audioCtx.currentTime;
-
-      // Dual-partial phenolic resin clack (fundamental + bright harmonic ring)
-      const freqs = [2480 + Math.random() * 180, 4120 + Math.random() * 260];
-      freqs.forEach((f, idx) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = idx === 0 ? "sine" : "triangle";
-        osc.frequency.setValueAtTime(f, now);
-        osc.frequency.exponentialRampToValueAtTime(f * 0.42, now + 0.018);
-
-        const peak = (idx === 0 ? 0.24 : 0.11) * intensity;
-        gain.gain.setValueAtTime(peak, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.025);
-      });
-    }
-
-    function playCushionThud(wallSpeed) {
-      if (!ensureAudio()) return;
-      const intensity = Math.min(1, Math.max(0.06, wallSpeed / 14));
-      const now = audioCtx.currentTime;
-
-      // Damped vulcanized rubber rail thump through low-pass filter
-      const osc = audioCtx.createOscillator();
-      const filter = audioCtx.createBiquadFilter();
-      const gain = audioCtx.createGain();
-
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(135 + intensity * 35, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.085);
-
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(240 + intensity * 180, now);
-
-      gain.gain.setValueAtTime(0.26 * intensity, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.095);
-    }
+function playCueStrike(power) {
+if (!ensureAudio()) return;
+const now = audioCtx.currentTime;
+const intensity = Math.min(1, power / 16);
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = "triangle";
+osc.frequency.setValueAtTime(310 + intensity * 140, now);
+osc.frequency.exponentialRampToValueAtTime(95, now + 0.032);
+gain.gain.setValueAtTime(0.08 + intensity * 0.18, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now);
+osc.stop(now + 0.04);
+}
+function playBallClick(impactSpeed) {
+if (!ensureAudio()) return;
+const intensity = Math.min(1, Math.max(0.08, impactSpeed / 14));
+const now = audioCtx.currentTime;
+const freqs = new Array(2480 + Math.random() * 180, 4120 + Math.random() * 260);
+freqs.forEach((f, idx) => {
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = idx === 0 ? "sine" : "triangle";
+osc.frequency.setValueAtTime(f, now);
+osc.frequency.exponentialRampToValueAtTime(f * 0.42, now + 0.018);
+const peak = (idx === 0 ? 0.24 : 0.11) * intensity;
+gain.gain.setValueAtTime(peak, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now);
+osc.stop(now + 0.025);
+});
+}
+function playCushionThud(wallSpeed) {
+if (!ensureAudio()) return;
+const intensity = Math.min(1, Math.max(0.06, wallSpeed / 14));
+const now = audioCtx.currentTime;
+const osc = audioCtx.createOscillator();
+const filter = audioCtx.createBiquadFilter();
+const gain = audioCtx.createGain();
+osc.type = "sine";
+osc.frequency.setValueAtTime(135 + intensity * 35, now);
+osc.frequency.exponentialRampToValueAtTime(42, now + 0.085);
+filter.type = "lowpass";
+filter.frequency.setValueAtTime(240 + intensity * 180, now);
+gain.gain.setValueAtTime(0.26 * intensity, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+osc.connect(filter);
+filter.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now);
+osc.stop(now + 0.095);
+}
 let currentMode = "gb";
 let RAIL = 22;
 let BALL_R = 8.2;
@@ -428,6 +415,7 @@ let pullStartX = 0;
 let pullStartY = 0;
 let pullDistance = 0;
 let aimAngle = 0;
+let lockedAimAngle = 0;
 let ballInHand = false;
 let spinX = 0;
 let spinY = 0;
@@ -503,7 +491,8 @@ spinCtx.fill();
 const vLabel = spinY < -0.25 ? "TOP" : (spinY > 0.25 ? "BACK" : "MID");
 const hLabel = spinX < -0.25 ? "L-ENG" : (spinX > 0.25 ? "R-ENG" : "");
 const tag = (vLabel === "MID" && !hLabel) ? "CENTER" : (vLabel + (hLabel ? " + " + hLabel : ""));
-spinReadout.innerHTML = 'SPIN: <strong style="color:#edf1f4;">' + tag + '</strong><br /><span style="color:#38bdf8; cursor:pointer;" id="resetSpinLink">[Reset Center]</span>';
+spinReadout.innerHTML = 'SPIN: ' + tag + '
+[Reset Center]';
 document.getElementById("resetSpinLink").addEventListener("click", () => {
 spinX = 0;
 spinY = 0;
@@ -543,17 +532,17 @@ p1NameInput.addEventListener("input", updateTelemetry);
 p2NameInput.addEventListener("input", updateTelemetry);
 function updateTelemetry() {
 telemetryLog.innerHTML =
-  "Active Player: " + getActivePlayerName() + " (Shared Cue)<br />" +
-  "First Contact: " + firstTouchLabel + " | Cushions: " + shotCushions + "<br />" +
-  "Proficiency: " + proficiencyNote;
+"Active Player: " + getActivePlayerName() + " (Shared Cue)
+" +
+"First Contact: " + firstTouchLabel + " | Cushions: " + shotCushions + "
+" +
+"Proficiency: " + proficiencyNote;
 }
 function updateStatusBadge() {
-        const g1 = (currentMode === "gb" && playerGroups[1]) ? " [" + playerGroups[1][0] + "]" : "";
-      const g2 = (currentMode === "gb" && playerGroups[2]) ? " [" + playerGroups[2][0] + "]" : "";
-      p1ScoreText.textContent = g1 + ": " + p1Score;
-      p2ScoreText.textContent = g2 + ": " + p2Score;
-p1ScoreText.textContent = ": " + p1Score;
-p2ScoreText.textContent = ": " + p2Score;
+const g1 = (currentMode === "gb" && playerGroups[1]) ? " [" + playerGroups[1][0] + "]" : "";
+const g2 = (currentMode === "gb" && playerGroups[2]) ? " [" + playerGroups[2][0] + "]" : "";
+p1ScoreText.textContent = g1 + ": " + p1Score;
+p2ScoreText.textContent = g2 + ": " + p2Score;
 p1Chip.classList.toggle("active-p1", activePlayer === 1);
 p2Chip.classList.toggle("active-p2", activePlayer === 2);
 if (currentMode === "snooker") {
@@ -796,9 +785,22 @@ function awardPoints(pts) {
 if (activePlayer === 1) p1Score += pts;
 else p2Score += pts;
 }
+function getLowestUsBallNum() {
+let lowest = 10;
+for (let i = 1; i < balls.length; i++) {
+const b = balls[i];
+if (b.active && b.num) {
+const n = parseInt(b.num, 10);
+if (n < lowest) lowest = n;
+}
+}
+return lowest;
+}
 function handlePocketDrop(b) {
 b.sinking = false;
 b.sinkScale = 1;
+const otherPlayer = activePlayer === 1 ? 2 : 1;
+const otherName = (otherPlayer === 1 ? p1NameInput.value : p2NameInput.value).trim() || ("Player " + otherPlayer);
 if (b.isCue) {
 fouledThisTurn = true;
 if (currentMode === "snooker") {
@@ -813,238 +815,291 @@ b.spinFollow = 0;
 b.spinEnglish = 0;
 ballInHand = true;
 ballInHandBtn.classList.add("active-mode");
+if (currentMode === "gb" && playerGroups[activePlayer]) {
+const reqGroup = playerGroups[activePlayer];
+const ownLeft = balls.some((other) => other.active && other.label === reqGroup);
+if (!ownLeft) {
+proficiencyNote = "FRAME OVER: " + otherName + " Wins (" + getActivePlayerName() + " Scratched on 8)!";
+updateStatusBadge();
+return;
+}
+}
 proficiencyNote = "Foul: " + getActivePlayerName() + " Scratch (Ball in Hand)";
 updateStatusBadge();
-      } else {
-        b.active = false;
-        pocketedCount++;
-        awardPoints(1);
-        pottedThisTurn = true;
-
-        if (currentMode === "gb" && !isBreakShot && !fouledThisTurn && !playerGroups[1] && (b.label === "Red" || b.label === "Yellow")) {
-          const otherPlayer = activePlayer === 1 ? 2 : 1;
-          playerGroups[activePlayer] = b.label;
-          playerGroups[otherPlayer] = b.label === "Red" ? "Yellow" : "Red";
-          proficiencyNote = getActivePlayerName() + " Locked " + b.label + "s!";
-        } else {
-          proficiencyNote = getActivePlayerName() + " Clean Pot: " + b.label;
-        }
-        updateStatusBadge();
-      }
+} else if (currentMode === "snooker") {
+const pts = b.points || 1;
+awardPoints(pts);
+pottedThisTurn = true;
+proficiencyNote = getActivePlayerName() + " Potted " + b.label + " (+" + pts + ")";
+if (b.isRed) {
+b.active = false;
+pocketedCount++;
+} else {
+const redsRemaining = balls.some((other) => other.active && other.isRed);
+if (redsRemaining) respotSnookerColor(b);
+else { b.active = false; pocketedCount++; }
 }
-    function stepPhysics() {
-      for (let i = 0; i < balls.length; i++) {
-        const b = balls[i];
-        if (!b.active) continue;
-
-        if (b.sinking && b.targetPocket) {
-          const dx = b.targetPocket.x - b.x;
-          const dy = b.targetPocket.y - b.y;
-          const dist = Math.hypot(dx, dy);
-          b.vx = b.vx * 0.72 + (dx * 0.24 - dy * 0.14);
-          b.vy = b.vy * 0.72 + (dy * 0.24 + dx * 0.14);
-          b.x += b.vx;
-          b.y += b.vy;
-          b.sinkScale = Math.max(0.25, (b.sinkScale || 1) - 0.11);
-          if (dist < 3.5 || b.sinkScale <= 0.3) {
-            handlePocketDrop(b);
-          }
-          continue;
-        }
-
-        const speed = Math.hypot(b.vx, b.vy);
-        b.x += b.vx;
-        b.y += b.vy;
-
-        if (speed > 0.02) {
-          b.moveHeading = Math.atan2(b.vy, b.vx);
-          b.rollPhase = (b.rollPhase || 0) + (speed / BALL_R) * 0.55;
-        }
-
-        if (b.isCue && Math.abs(b.spinFollow || 0) > 0.01) {
-          b.vx += b.shotDirX * b.spinFollow * 0.09;
-          b.vy += b.shotDirY * b.spinFollow * 0.09;
-          b.spinFollow *= 0.94;
-        }
-
-        b.vx *= FRICTION;
-        b.vy *= FRICTION;
-        if (Math.hypot(b.vx, b.vy) < 0.04) {
-          b.vx = 0;
-          b.vy = 0;
-          b.spinFollow = 0;
-          b.spinEnglish = 0;
-        }
-
-        let nearPocket = false;
-        for (let p = 0; p < POCKETS.length; p++) {
-          const pk = POCKETS[p];
-          const pDist = Math.hypot(b.x - pk.x, b.y - pk.y);
-          if (pDist < POCKET_R + 3) {
-            nearPocket = true;
-            if (pDist < POCKET_R * 0.88) {
-              b.sinking = true;
-              b.targetPocket = pk;
-              playCushionThud(4.0);
-              break;
-            } else {
-              b.vx += ((pk.x - b.x) / pDist) * 0.35;
-              b.vy += ((pk.y - b.y) / pDist) * 0.35;
-            }
-          }
-        }
-        if (b.sinking) continue;
-
-        let hitRail = false;
-        let wallImpactSpeed = 0;
-        const eng = b.isCue ? (b.spinEnglish || 0) : 0;
-
-        if (!nearPocket) {
-          if (b.x - BALL_R < RAIL) {
-            wallImpactSpeed = Math.abs(b.vx);
-            b.x = RAIL + BALL_R;
-            b.vx = -b.vx * 0.88;
-            b.vy += eng * Math.abs(b.vx) * 0.28;
-            hitRail = true;
-          }
-          if (b.x + BALL_R > canvas.width - RAIL) {
-            wallImpactSpeed = Math.abs(b.vx);
-            b.x = canvas.width - RAIL - BALL_R;
-            b.vx = -b.vx * 0.88;
-            b.vy -= eng * Math.abs(b.vx) * 0.28;
-            hitRail = true;
-          }
-          if (b.y - BALL_R < RAIL) {
-            wallImpactSpeed = Math.abs(b.vy);
-            b.y = RAIL + BALL_R;
-            b.vy = -b.vy * 0.88;
-            b.vx -= eng * Math.abs(b.vy) * 0.28;
-            hitRail = true;
-          }
-          if (b.y + BALL_R > canvas.height - RAIL) {
-            wallImpactSpeed = Math.abs(b.vy);
-            b.y = canvas.height - RAIL - BALL_R;
-            b.vy = -b.vy * 0.88;
-            b.vx += eng * Math.abs(b.vy) * 0.28;
-            hitRail = true;
-          }
-        }
-
-        if (hitRail) {
-          playCushionThud(wallImpactSpeed);
-          if (b.isCue) {
-            b.spinEnglish *= 0.55;
-            shotCushions++;
-            updateStatusBadge();
-          }
-        }
-      }
-
-      for (let i = 0; i < balls.length; i++) {
-        for (let j = i + 1; j < balls.length; j++) {
-          const a = balls[i];
-          const b = balls[j];
-          if (!a.active || !b.active || a.sinking || b.sinking) continue;
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist > 0 && dist < BALL_R * 2) {
-            const nx = dx / dist;
-            const ny = dy / dist;
-            const overlap = BALL_R * 2 - dist;
-            a.x -= nx * overlap * 0.5;
-            a.y -= ny * overlap * 0.5;
-            b.x += nx * overlap * 0.5;
-            b.y += ny * overlap * 0.5;
-
-            const dvx = b.vx - a.vx;
-            const dvy = b.vy - a.vy;
-            const impact = dvx * nx + dvy * ny;
-            if (impact < 0) {
-              playBallClick(Math.abs(impact));
-              a.vx += nx * impact;
-              a.vy += ny * impact;
-              b.vx -= nx * impact;
-              b.vy -= ny * impact;
-
-              if (a.isCue) {
-                if (firstTouchLabel === "None") {
-                  firstTouchLabel = b.label || "Object Ball";
-                  if (currentMode === "gb" && playerGroups[activePlayer]) {
-                    const reqGroup = playerGroups[activePlayer];
-                    const ownRemaining = balls.some((other) => other.active && other.label === reqGroup);
-                    const validTarget = ownRemaining ? reqGroup : "Black 8";
-                    if (firstTouchLabel !== validTarget) {
-                      fouledThisTurn = true;
-                      proficiencyNote = "Foul: Hit " + firstTouchLabel + " (Need " + validTarget + ")";
-                    }
-                  }
-                }
-                const fSpin = a.spinFollow || 0;
-                a.vx += a.shotDirX * fSpin * Math.abs(impact) * 0.85;
-                a.vy += a.shotDirY * fSpin * Math.abs(impact) * 0.85;
-                a.spinFollow *= 0.15;
-
-                if (currentMode === "carom" && b.id) {
-                  caromHits.add(b.id);
-                  if (caromHits.size === 2 && shotCushions >= 3 && !pottedThisTurn) {
-                    awardPoints(1);
-                    pottedThisTurn = true;
-                    proficiencyNote = getActivePlayerName() + " 3-Cushion Carom (+1)!";
-                  }
-                }
-                updateStatusBadge();
-              } else if (b.isCue) {
-                if (firstTouchLabel === "None") {
-                  firstTouchLabel = a.label || "Object Ball";
-                  if (currentMode === "gb" && playerGroups[activePlayer]) {
-                    const reqGroup = playerGroups[activePlayer];
-                    const ownRemaining = balls.some((other) => other.active && other.label === reqGroup);
-                    const validTarget = ownRemaining ? reqGroup : "Black 8";
-                    if (firstTouchLabel !== validTarget) {
-                      fouledThisTurn = true;
-                      proficiencyNote = "Foul: Hit " + firstTouchLabel + " (Need " + validTarget + ")";
-                    }
-                  }
-                }
-                const fSpin = b.spinFollow || 0;
-                b.vx += b.shotDirX * fSpin * Math.abs(impact) * 0.85;
-                b.vy += b.shotDirY * fSpin * Math.abs(impact) * 0.85;
-                b.spinFollow *= 0.15;
-
-                if (currentMode === "carom" && a.id) {
-                  caromHits.add(a.id);
-                  if (caromHits.size === 2 && shotCushions >= 3 && !pottedThisTurn) {
-                    awardPoints(1);
-                    pottedThisTurn = true;
-                    proficiencyNote = getActivePlayerName() + " 3-Cushion Carom (+1)!";
-                  }
-                }
-                updateStatusBadge();
-              }
-            }
-          }
-        }
-      }
-
-      if (shotInProgress && allBallsStopped()) {
-        shotInProgress = false;
-        isBreakShot = false;
-        if (fouledThisTurn || !pottedThisTurn) {
-          if (fouledThisTurn && currentMode === "gb") {
-            ballInHand = true;
-            ballInHandBtn.classList.add("active-mode");
-          }
-          switchPlayerTurn(false);
-          proficiencyNote = (fouledThisTurn ? "Foul • Ball in Hand: " : "No Pot • Turn: ") + getActivePlayerName();
-          updateStatusBadge();
-        } else {
-          proficiencyNote = getActivePlayerName() + " Continues Break!";
-          updateTelemetry();
-        }
-      }
-    }
-
+updateStatusBadge();
+} else if (currentMode === "gb") {
+b.active = false;
+pocketedCount++;
+pottedThisTurn = true;
+if (b.label === "Black 8") {
+const reqGroup = playerGroups[activePlayer];
+const ownLeft = reqGroup ? balls.some((other) => other.active && other.label === reqGroup) : true;
+if (!reqGroup || ownLeft || fouledThisTurn) {
+proficiencyNote = "FRAME OVER: " + otherName + " Wins (Early/Foul Black 8)!";
+} else {
+awardPoints(1);
+proficiencyNote = "FRAME OVER: " + getActivePlayerName() + " Wins on the Black 8!";
+}
+updateStatusBadge();
+return;
+}
+awardPoints(1);
+if (!isBreakShot && !fouledThisTurn && !playerGroups[1] && (b.label === "Red" || b.label === "Yellow")) {
+playerGroups[activePlayer] = b.label;
+playerGroups[otherPlayer] = b.label === "Red" ? "Yellow" : "Red";
+proficiencyNote = getActivePlayerName() + " Locked " + b.label + "s!";
+} else {
+proficiencyNote = getActivePlayerName() + " Clean Pot: " + b.label;
+}
+updateStatusBadge();
+} else if (currentMode === "us") {
+b.active = false;
+pocketedCount++;
+awardPoints(1);
+pottedThisTurn = true;
+if (b.num === "9") {
+if (fouledThisTurn) {
+b.active = true;
+pocketedCount--;
+b.x = 465;
+b.y = 170;
+b.vx = 0;
+b.vy = 0;
+proficiencyNote = "Foul: 9-Ball Re-Spotted!";
+} else {
+proficiencyNote = "RACK WON: " + getActivePlayerName() + " Potted the 9-Ball!";
+}
+updateStatusBadge();
+return;
+}
+proficiencyNote = getActivePlayerName() + " Potted Ball " + b.num;
+updateStatusBadge();
+} else {
+b.active = false;
+pocketedCount++;
+awardPoints(1);
+pottedThisTurn = true;
+proficiencyNote = getActivePlayerName() + " Clean Pot: " + b.label;
+updateStatusBadge();
+}
+}
+function checkFirstContactRules(targetBall) {
+if (firstTouchLabel !== "None") return;
+firstTouchLabel = targetBall.label || "Object Ball";
+if (currentMode === "gb" && playerGroups[activePlayer]) {
+const reqGroup = playerGroups[activePlayer];
+const ownRemaining = balls.some((other) => other.active && other.label === reqGroup);
+const validTarget = ownRemaining ? reqGroup : "Black 8";
+if (firstTouchLabel !== validTarget) {
+fouledThisTurn = true;
+proficiencyNote = "Foul: Hit " + firstTouchLabel + " (Need " + validTarget + ")";
+}
+}
+if (currentMode === "us" && targetBall.num) {
+const lowestNum = getLowestUsBallNum();
+const hitNum = parseInt(targetBall.num, 10);
+if (hitNum !== lowestNum) {
+fouledThisTurn = true;
+proficiencyNote = "Foul: Hit Ball " + hitNum + " (Need Ball " + lowestNum + " First)";
+}
+}
+}
+function stepPhysics() {
+for (let i = 0; i < balls.length; i++) {
+const b = balls[i];
+if (!b.active) continue;
+if (b.sinking && b.targetPocket) {
+const dx = b.targetPocket.x - b.x;
+const dy = b.targetPocket.y - b.y;
+const dist = Math.hypot(dx, dy);
+b.vx = b.vx * 0.72 + (dx * 0.24 - dy * 0.14);
+b.vy = b.vy * 0.72 + (dy * 0.24 + dx * 0.14);
+b.x += b.vx;
+b.y += b.vy;
+b.sinkScale = Math.max(0.25, (b.sinkScale || 1) - 0.11);
+if (dist < 3.5 || b.sinkScale <= 0.3) {
+handlePocketDrop(b);
+}
+continue;
+}
+const speed = Math.hypot(b.vx, b.vy);
+b.x += b.vx;
+b.y += b.vy;
+if (speed > 0.02) {
+b.moveHeading = Math.atan2(b.vy, b.vx);
+b.rollPhase = (b.rollPhase || 0) + (speed / BALL_R) * 0.55;
+}
+if (b.isCue && Math.abs(b.spinFollow || 0) > 0.01) {
+b.vx += b.shotDirX * b.spinFollow * 0.09;
+b.vy += b.shotDirY * b.spinFollow * 0.09;
+b.spinFollow *= 0.94;
+}
+b.vx *= FRICTION;
+b.vy *= FRICTION;
+if (Math.hypot(b.vx, b.vy) < 0.04) {
+b.vx = 0;
+b.vy = 0;
+b.spinFollow = 0;
+b.spinEnglish = 0;
+}
+let nearPocket = false;
+for (let p = 0; p < POCKETS.length; p++) {
+const pk = POCKETS[p];
+const pDist = Math.hypot(b.x - pk.x, b.y - pk.y);
+if (pDist < POCKET_R + 3) {
+nearPocket = true;
+if (pDist < POCKET_R * 0.88) {
+b.sinking = true;
+b.targetPocket = pk;
+playCushionThud(4.0);
+break;
+} else {
+b.vx += ((pk.x - b.x) / pDist) * 0.35;
+b.vy += ((pk.y - b.y) / pDist) * 0.35;
+}
+}
+}
+if (b.sinking) continue;
+let hitRail = false;
+let wallImpactSpeed = 0;
+const eng = b.isCue ? (b.spinEnglish || 0) : 0;
+if (!nearPocket) {
+if (b.x - BALL_R < RAIL) {
+wallImpactSpeed = Math.abs(b.vx);
+b.x = RAIL + BALL_R;
+b.vx = -b.vx * 0.88;
+b.vy += eng * Math.abs(b.vx) * 0.28;
+hitRail = true;
+}
+if (b.x + BALL_R > canvas.width - RAIL) {
+wallImpactSpeed = Math.abs(b.vx);
+b.x = canvas.width - RAIL - BALL_R;
+b.vx = -b.vx * 0.88;
+b.vy -= eng * Math.abs(b.vx) * 0.28;
+hitRail = true;
+}
+if (b.y - BALL_R < RAIL) {
+wallImpactSpeed = Math.abs(b.vy);
+b.y = RAIL + BALL_R;
+b.vy = -b.vy * 0.88;
+b.vx -= eng * Math.abs(b.vy) * 0.28;
+hitRail = true;
+}
+if (b.y + BALL_R > canvas.height - RAIL) {
+wallImpactSpeed = Math.abs(b.vy);
+b.y = canvas.height - RAIL - BALL_R;
+b.vy = -b.vy * 0.88;
+b.vx += eng * Math.abs(b.vy) * 0.28;
+hitRail = true;
+}
+}
+if (hitRail) {
+playCushionThud(wallImpactSpeed);
+if (b.isCue) {
+b.spinEnglish *= 0.55;
+shotCushions++;
+updateStatusBadge();
+}
+}
+}
+for (let i = 0; i < balls.length; i++) {
+for (let j = i + 1; j < balls.length; j++) {
+const a = balls[i];
+const b = balls[j];
+if (!a.active || !b.active || a.sinking || b.sinking) continue;
+const dx = b.x - a.x;
+const dy = b.y - a.y;
+const dist = Math.hypot(dx, dy);
+if (dist > 0 && dist < BALL_R * 2) {
+const nx = dx / dist;
+const ny = dy / dist;
+const overlap = BALL_R * 2 - dist;
+a.x -= nx * overlap * 0.5;
+a.y -= ny * overlap * 0.5;
+b.x += nx * overlap * 0.5;
+b.y += ny * overlap * 0.5;
+const dvx = b.vx - a.vx;
+const dvy = b.vy - a.vy;
+const impact = dvx * nx + dvy * ny;
+if (impact < 0) {
+playBallClick(Math.abs(impact));
+a.vx += nx * impact;
+a.vy += ny * impact;
+b.vx -= nx * impact;
+b.vy -= ny * impact;
+if (a.isCue) {
+checkFirstContactRules(b);
+const fSpin = a.spinFollow || 0;
+a.vx += a.shotDirX * fSpin * Math.abs(impact) * 0.85;
+a.vy += a.shotDirY * fSpin * Math.abs(impact) * 0.85;
+a.spinFollow *= 0.15;
+if (currentMode === "carom" && b.id) {
+caromHits.add(b.id);
+if (caromHits.size === 2 && shotCushions >= 3 && !pottedThisTurn) {
+awardPoints(1);
+pottedThisTurn = true;
+proficiencyNote = getActivePlayerName() + " 3-Cushion Carom (+1)!";
+}
+}
+updateStatusBadge();
+} else if (b.isCue) {
+checkFirstContactRules(a);
+const fSpin = b.spinFollow || 0;
+b.vx += b.shotDirX * fSpin * Math.abs(impact) * 0.85;
+b.vy += b.shotDirY * fSpin * Math.abs(impact) * 0.85;
+b.spinFollow *= 0.15;
+if (currentMode === "carom" && a.id) {
+caromHits.add(a.id);
+if (caromHits.size === 2 && shotCushions >= 3 && !pottedThisTurn) {
+awardPoints(1);
+pottedThisTurn = true;
+proficiencyNote = getActivePlayerName() + " 3-Cushion Carom (+1)!";
+}
+}
+updateStatusBadge();
+}
+}
+}
+}
+}
+if (shotInProgress && allBallsStopped()) {
+shotInProgress = false;
+isBreakShot = false;
+if ((currentMode === "gb" || currentMode === "us") && firstTouchLabel === "None") {
+fouledThisTurn = true;
+proficiencyNote = "Foul: No Ball Contacted";
+}
+if (fouledThisTurn || !pottedThisTurn) {
+if (fouledThisTurn && (currentMode === "gb" || currentMode === "us")) {
+ballInHand = true;
+ballInHandBtn.classList.add("active-mode");
+}
+switchPlayerTurn(false);
+if (!proficiencyNote.startsWith("FRAME OVER") && !proficiencyNote.startsWith("RACK WON")) {
+proficiencyNote = (fouledThisTurn ? "Foul • Ball in Hand: " : "No Pot • Turn: ") + getActivePlayerName();
+}
+updateStatusBadge();
+} else {
+if (!proficiencyNote.startsWith("FRAME OVER") && !proficiencyNote.startsWith("RACK WON")) {
+proficiencyNote = getActivePlayerName() + " Continues Break!";
+}
+updateTelemetry();
+}
+}
+}
 function drawCueStick(cue, angle, pullDist) {
 const tipGap = BALL_R + 6 + pullDist * 0.65;
 const cueLen = 215;
@@ -1157,6 +1212,15 @@ ctx.restore();
 if (readyToShoot) {
 if (!isPulling) {
 aimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
+} else {
+// Steady-aim lock ring around white cue ball
+ctx.save();
+ctx.strokeStyle = "rgba(255, 123, 41, 0.75)";
+ctx.lineWidth = 1.5;
+ctx.beginPath();
+ctx.arc(cue.x, cue.y, BALL_R + 3.5, 0, Math.PI * 2);
+ctx.stroke();
+ctx.restore();
 }
 let rx = cue.x;
 let ry = cue.y;
@@ -1266,113 +1330,101 @@ return false;
 }
 return true;
 }
-    let lockedAimAngle = 0;
-
-    canvas.addEventListener("mousemove", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-
-      const cue = balls[0];
-      if (ballInHand && cue) {
-        if (canPlaceCueAt(mouseX, mouseY)) {
-          cue.x = mouseX;
-          cue.y = mouseY;
-        }
-        return;
-      }
-
-      if (isPulling) {
-        // Project cursor drag strictly along the backward axis of lockedAimAngle
-        const dragX = mouseX - pullStartX;
-        const dragY = mouseY - pullStartY;
-        const backAxisX = -Math.cos(lockedAimAngle);
-        const backAxisY = -Math.sin(lockedAimAngle);
-        const axialPull = dragX * backAxisX + dragY * backAxisY;
-        pullDistance = Math.max(0, Math.min(165, axialPull));
-        aimAngle = lockedAimAngle;
-      }
-    });
-
-    canvas.addEventListener("mousedown", (e) => {
-     if (e.button !== 0) return;
-      const rect = canvas.getBoundingClientRect();
-      mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-      mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-      const cue = balls[0];
-      if (!cue || !cue.active || !allBallsStopped()) return;
-
-      if (ballInHand) {
-        if (canPlaceCueAt(mouseX, mouseY)) {
-          cue.x = mouseX;
-          cue.y = mouseY;
-          ballInHand = false;
-          ballInHandBtn.classList.remove("active-mode");
-          proficiencyNote = getActivePlayerName() + " Placed Cue Ball";
-          updateTelemetry();
-        }
-        return;
-      }
-
-      isPulling = true;
-      pullStartX = mouseX;
-      pullStartY = mouseY;
-      pullDistance = 0;
-      lockedAimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
-      aimAngle = lockedAimAngle;
-    });
-
-    window.addEventListener("mouseup", () => {
-      if (!isPulling) return;
-      isPulling = false;
-      const cue = balls[0];
-      const power = Math.min(18, pullDistance * 0.115);
-      if (cue && cue.active && power > 0.6) {
-        const dirX = Math.cos(lockedAimAngle);
-        const dirY = Math.sin(lockedAimAngle);
-
-        shotInProgress = true;
-        pottedThisTurn = false;
-        fouledThisTurn = false;
-        shotCushions = 0;
-        firstTouchLabel = "None";
-        caromHits.clear();
-        proficiencyNote = getActivePlayerName() + " Shot in Motion...";
-
-        cue.vx = dirX * power;
-        cue.vy = dirY * power;
-        cue.shotDirX = dirX;
-        cue.shotDirY = dirY;
-
-        cue.spinFollow = -spinY * (power * 0.42);
-        cue.spinEnglish = spinX;
-        playCueStrike(power);
-        updateStatusBadge();
-      }
-      pullDistance = 0;
-    });
-
-        function cancelLockedShot() {
-      if (!isPulling) return;
-      isPulling = false;
-      pullDistance = 0;
-      proficiencyNote = getActivePlayerName() + " Unlocked Aim";
-      updateTelemetry();
-    }
-
-    canvas.addEventListener("contextmenu", (e) => {
-      if (isPulling) {
-        e.preventDefault();
-        cancelLockedShot();
-      }
-    });
-
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        cancelLockedShot();
-      }
-    });
-
+function updateCanvasCoords(e) {
+const rect = canvas.getBoundingClientRect();
+mouseX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+mouseY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+}
+canvas.addEventListener("pointermove", (e) => {
+updateCanvasCoords(e);
+const cue = balls[0];
+if (ballInHand && cue) {
+if (canPlaceCueAt(mouseX, mouseY)) {
+cue.x = mouseX;
+cue.y = mouseY;
+}
+return;
+}
+if (isPulling) {
+const dragX = mouseX - pullStartX;
+const dragY = mouseY - pullStartY;
+const backAxisX = -Math.cos(lockedAimAngle);
+const backAxisY = -Math.sin(lockedAimAngle);
+const axialPull = dragX * backAxisX + dragY * backAxisY;
+pullDistance = Math.max(0, Math.min(165, axialPull));
+aimAngle = lockedAimAngle;
+}
+});
+canvas.addEventListener("pointerdown", (e) => {
+if (e.pointerType === "mouse" && e.button !== 0) return;
+canvas.setPointerCapture(e.pointerId);
+updateCanvasCoords(e);
+const cue = balls[0];
+if (!cue || !cue.active || !allBallsStopped()) return;
+if (ballInHand) {
+if (canPlaceCueAt(mouseX, mouseY)) {
+cue.x = mouseX;
+cue.y = mouseY;
+ballInHand = false;
+ballInHandBtn.classList.remove("active-mode");
+proficiencyNote = getActivePlayerName() + " Placed Cue Ball";
+updateTelemetry();
+}
+return;
+}
+isPulling = true;
+pullStartX = mouseX;
+pullStartY = mouseY;
+pullDistance = 0;
+lockedAimAngle = Math.atan2(mouseY - cue.y, mouseX - cue.x);
+aimAngle = lockedAimAngle;
+});
+function releaseShot() {
+if (!isPulling) return;
+isPulling = false;
+const cue = balls[0];
+const power = Math.min(18, pullDistance * 0.115);
+if (cue && cue.active && power > 0.6) {
+const dirX = Math.cos(lockedAimAngle);
+const dirY = Math.sin(lockedAimAngle);
+shotInProgress = true;
+pottedThisTurn = false;
+fouledThisTurn = false;
+shotCushions = 0;
+firstTouchLabel = "None";
+caromHits.clear();
+proficiencyNote = getActivePlayerName() + " Shot in Motion...";
+cue.vx = dirX * power;
+cue.vy = dirY * power;
+cue.shotDirX = dirX;
+cue.shotDirY = dirY;
+cue.spinFollow = -spinY * (power * 0.42);
+cue.spinEnglish = spinX;
+playCueStrike(power);
+updateStatusBadge();
+}
+pullDistance = 0;
+}
+canvas.addEventListener("pointerup", releaseShot);
+window.addEventListener("pointerup", releaseShot);
+function cancelLockedShot() {
+if (!isPulling) return;
+isPulling = false;
+pullDistance = 0;
+proficiencyNote = getActivePlayerName() + " Unlocked Aim";
+updateTelemetry();
+}
+canvas.addEventListener("contextmenu", (e) => {
+if (isPulling) {
+e.preventDefault();
+cancelLockedShot();
+}
+});
+window.addEventListener("keydown", (e) => {
+if (e.key === "Escape") {
+cancelLockedShot();
+}
+});
 ballInHandBtn.addEventListener("click", () => {
 if (!allBallsStopped()) return;
 ballInHand = !ballInHand;
