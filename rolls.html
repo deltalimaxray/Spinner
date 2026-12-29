@@ -74,6 +74,22 @@
       margin-bottom: 1rem;
     }
 
+    .table-arena {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1.25rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .wheel-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+      flex-shrink: 0;
+    }
+    
     canvas#wheelCanvas {
       display: block;
       max-width: 100%;
@@ -267,18 +283,20 @@
         <span class="badge" id="statusBadge">TAP WHEEL TO SPIN OR TAP FELT</span>
       </div>
 
-      <div class="wheel-stage">
-        <canvas id="wheelCanvas" width="360" height="360" title="Tap wheel to launch ball"></canvas>
-        <div class="btn-group">
-          <button type="button" class="primary" id="spinBtn">Launch Ball &amp; Rotor</button>
-          <button type="button" id="euBtn">EU (37 Pockets)</button>
-          <button type="button" class="active-btn" id="usBtn">US (38 • 0 &amp; ∞)</button>
+      <div class="table-arena">
+        <div class="wheel-column">
+          <canvas id="wheelCanvas" width="310" height="310" title="Tap wheel to launch ball"></canvas>
+          <div class="btn-group" style="justify-content:center;">
+            <button type="button" class="primary" id="spinBtn">Launch Ball</button>
+            <button type="button" id="euBtn">EU (37)</button>
+            <button type="button" class="active-btn" id="usBtn">US (38 • 0 &amp; ∞)</button>
+          </div>
         </div>
-      </div>
 
-      <div class="felt-scroll">
-        <div class="felt-wrapper">
-          <div class="felt-board" id="feltBoard"></div>
+        <div class="felt-scroll" style="flex:1;">
+          <div class="felt-wrapper">
+            <div class="felt-board" id="feltBoard"></div>
+          </div>
         </div>
       </div>
 
