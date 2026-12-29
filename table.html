@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Custom Serpentine Roulette Table • Circular Layout</title>
+  <title>Custom Serpentine Roulette Table • Corner Hotspots &amp; Full-Height Zeros</title>
   <style>
     :root {
       --bg-body: #110c0d;
@@ -31,7 +31,7 @@
       padding: 1.25rem 0.75rem;
     }
 
-    .container { width: 100%; max-width: 900px; }
+    .container { width: 100%; max-width: 920px; }
 
     .card {
       background-color: var(--bg-card);
@@ -71,36 +71,47 @@
       padding-bottom: 0.35rem;
     }
 
-    .felt-board {
-      min-width: 680px;
+    .felt-wrapper {
+      position: relative;
+      min-width: 720px;
       background: radial-gradient(ellipse at 38% 30%, var(--bg-felt-sheen) 0%, var(--bg-felt) 65%, #2b0b0e 100%);
       border: 3px solid var(--gold);
       border-radius: 14px;
       padding: 0.85rem;
+    }
+
+    .felt-board {
+      position: relative;
       display: grid;
       grid-template-columns: 54px repeat(12, 1fr) 54px;
-      grid-template-rows: repeat(3, 54px);
+      grid-template-rows: repeat(3, 56px);
       gap: 6px;
-      align-items: center;
-      justify-items: center;
+      align-items: stretch;
+      justify-items: stretch;
     }
 
     .cell {
-      width: 100%;
-      height: 100%;
       border: 1px solid var(--gold-dim);
       border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
       background: rgba(17, 12, 13, 0.22);
-      transition: background 0.15s, border-color 0.15s;
+      position: relative;
     }
 
-    .cell.empty-cap {
-      background: rgba(17, 12, 13, 0.08);
-      border-style: dashed;
-      border-color: rgba(212, 180, 117, 0.18);
+    .cell.zero-left {
+      grid-column: 1;
+      grid-row: 1 / 4;
+      border-radius: 26px 8px 8px 26px;
+    }
+
+    .cell.zero-right {
+      grid-column: 14;
+      grid-row: 1 / 4;
+      border-radius: 8px 26px 26px 8px;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .num-circle {
@@ -122,17 +133,65 @@
       transition: transform 0.12s, opacity 0.18s, box-shadow 0.15s;
     }
 
-    .num-circle:active { transform: scale(0.92); }
+    /* Elongated full-height pill for 0 (and 00 when single right zero) */
+    .num-circle.tall-zero {
+      width: 40px;
+      height: calc(100% - 14px);
+      border-radius: 20px;
+      font-size: 0.95rem;
+    }
+
+    /* Split elongated pills when both 00 and 000 share the right cap */
+    .num-circle.half-tall-zero {
+      width: 40px;
+      height: calc(50% - 12px);
+      border-radius: 20px;
+      font-size: 0.82rem;
+    }
+
+    .num-circle:active { transform: scale(0.93); }
     .num-circle.red { background: radial-gradient(circle at 35% 30%, #d92b35 0%, var(--red-ball) 75%); }
     .num-circle.black { background: radial-gradient(circle at 35% 30%, #333840 0%, var(--black-ball) 75%); }
     .num-circle.green { background: radial-gradient(circle at 35% 30%, #2ba654 0%, var(--green-ball) 75%); }
 
-    .num-circle.selected {
-      box-shadow: 0 0 0 3px #f6efe6, 0 0 14px rgba(212, 180, 117, 0.9);
-      transform: scale(1.07);
+    .num-circle.selected,
+    .num-circle.corner-highlight {
+      box-shadow: 0 0 0 3px #f6efe6, 0 0 14px rgba(212, 180, 117, 0.95);
+      transform: scale(1.04);
     }
 
     .dimmed { opacity: 0.22; }
+
+    /* Corner intersection nodes sitting between 3 or 4 squares */
+    .corner-node {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      margin-left: -11px;
+      margin-top: -11px;
+      border-radius: 50%;
+      background: rgba(29, 20, 22, 0.92);
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 5;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.65);
+      touch-action: manipulation;
+      transition: transform 0.12s, background 0.15s;
+    }
+
+    .corner-node:hover,
+    .corner-node.active-corner {
+      background: var(--gold);
+      color: #140e10;
+      transform: scale(1.22);
+    }
 
     .controls {
       margin-top: 0.9rem;
@@ -173,12 +232,14 @@
   <div class="container">
     <div class="card">
       <div class="header-row">
-        <div class="title-main">Serpentine Circular Layout • Red &amp; Black Distribution</div>
-        <span class="badge" id="statusBadge">TAP CIRCLES TO MARK</span>
+        <div class="title-main">Serpentine Circular Layout • Elongated Zeros &amp; Corner Nodes</div>
+        <span class="badge" id="statusBadge">TAP CIRCLES OR CORNERS</span>
       </div>
 
       <div class="felt-scroll">
-        <div class="felt-board" id="feltBoard"></div>
+        <div class="felt-wrapper">
+          <div class="felt-board" id="feltBoard"></div>
+        </div>
       </div>
 
       <div class="controls">
@@ -186,7 +247,8 @@
           <button type="button" class="active-btn" id="filterAllBtn">All (18R / 18B)</button>
           <button type="button" id="filterRedBtn">Reds Only (18)</button>
           <button type="button" id="filterBlackBtn">Blacks Only (18)</button>
-          <button type="button" id="toggle000Btn">000 Cap: OFF</button>
+          <button type="button" class="active-btn" id="toggleCornersBtn">Corner Nodes: ON</button>
+          <button type="button" id="toggle000Btn">000 Split: OFF</button>
           <button type="button" id="clearBtn">Clear Marks</button>
         </div>
         <div class="summary" id="rowBreakdown">
@@ -202,100 +264,189 @@
     const filterAllBtn = document.getElementById("filterAllBtn");
     const filterRedBtn = document.getElementById("filterRedBtn");
     const filterBlackBtn = document.getElementById("filterBlackBtn");
+    const toggleCornersBtn = document.getElementById("toggleCornersBtn");
     const toggle000Btn = document.getElementById("toggle000Btn");
     const clearBtn = document.getElementById("clearBtn");
 
-    const RED_SET = new Set(new Array(1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36));
+    const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
-    const ROW_1 = new Array(5, 6, 7, 12, 13, 18, 19, 24, 25, 30, 31, 32);
-    const ROW_2 = new Array(4, 8, 9, 11, 14, 17, 20, 23, 26, 28, 29, 33);
-    const ROW_3 = new Array(3, 2, 1, 10, 15, 16, 21, 22, 27, 36, 35, 34);
+    const GRID = [,
+ ,
+      [3, 2, 1, 10, 15, 16, 21, 22, 27, 36, 35, 34]
+    ];
 
     let show000 = false;
+    let showCorners = true;
     let colorFilter = "all";
     const selectedNumbers = new Set();
+    let activeCornerMembers = [];
+    let activeCornerId = null;
 
     function getColorClass(val) {
       if (val === "0" || val === "00" || val === "000") return "green";
       return RED_SET.has(Number(val)) ? "red" : "black";
     }
 
-    function createCircleCell(val) {
-      const cell = document.createElement("div");
-      if (val === null) {
-        cell.className = "cell empty-cap";
-        return cell;
-      }
-      cell.className = "cell";
+    function makeCircle(val, extraClass) {
       const circle = document.createElement("div");
       const cClass = getColorClass(val);
-      circle.className = "num-circle " + cClass;
+      circle.className = "num-circle " + cClass + (extraClass ? " " + extraClass : "");
       circle.textContent = String(val);
 
-      if (selectedNumbers.has(String(val))) {
-        circle.classList.add("selected");
-      }
-      if (colorFilter === "red" && cClass !== "red") {
-        circle.classList.add("dimmed");
-      } else if (colorFilter === "black" && cClass !== "black") {
-        circle.classList.add("dimmed");
-      }
+      const key = String(val);
+      if (selectedNumbers.has(key)) circle.classList.add("selected");
+      if (activeCornerMembers.includes(key)) circle.classList.add("corner-highlight");
 
-      circle.addEventListener("click", () => {
-        const key = String(val);
+      if (colorFilter === "red" && cClass !== "red") circle.classList.add("dimmed");
+      else if (colorFilter === "black" && cClass !== "black") circle.classList.add("dimmed");
+
+      circle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activeCornerMembers = [];
+        activeCornerId = null;
         if (selectedNumbers.has(key)) selectedNumbers.delete(key);
         else selectedNumbers.add(key);
+
         statusBadge.textContent = selectedNumbers.size > 0
           ? "MARKED (" + selectedNumbers.size + "): " + Array.from(selectedNumbers).join(", ")
-          : "TAP CIRCLES TO MARK";
+          : "TAP CIRCLES OR CORNERS";
         renderBoard();
       });
 
-      cell.appendChild(circle);
-      return cell;
+      return circle;
     }
 
-    function renderBoard() {
-      feltBoard.innerHTML = "";
-      const rows = new Array(
-        { left: null, nums: ROW_1, right: show000 ? "000" : null },
-        { left: "0",  nums: ROW_2, right: "00" },
-        { left: null, nums: ROW_3, right: null }
-      );
-
-      rows.forEach((r) => {
-        feltBoard.appendChild(createCircleCell(r.left));
-        r.nums.forEach((n) => feltBoard.appendChild(createCircleCell(n)));
-        feltBoard.appendChild(createCircleCell(r.right));
+    function renderCornerNodes() {
+      if (!showCorners) return;
+      const cellMap = {};
+      feltBoard.querySelectorAll(".cell[data-r][data-c]").forEach((el) => {
+        cellMap[el.dataset.r + "_" + el.dataset.c] = el;
       });
-    }
 
-    function setFilter(mode) {
-      colorFilter = mode;
-      filterAllBtn.classList.toggle("active-btn", mode === "all");
-      filterRedBtn.classList.toggle("active-btn", mode === "red");
-      filterBlackBtn.classList.toggle("active-btn", mode === "black");
-      renderBoard();
-    }
-
-    filterAllBtn.addEventListener("click", () => setFilter("all"));
-    filterRedBtn.addEventListener("click", () => setFilter("red"));
-    filterBlackBtn.addEventListener("click", () => setFilter("black"));
-
-    toggle000Btn.addEventListener("click", () => {
-      show000 = !show000;
-      toggle000Btn.textContent = show000 ? "000 Cap: ON" : "000 Cap: OFF";
-      toggle000Btn.classList.toggle("active-btn", show000);
-      renderBoard();
-    });
-
-    clearBtn.addEventListener("click", () => {
-      selectedNumbers.clear();
-      statusBadge.textContent = "TAP CIRCLES TO MARK";
-      renderBoard();
-    });
-
-    renderBoard();
-  </script>
+      // Row boundaries: between row 0 & 1 (b=0), and between row 1 & 2 (b=1)
+// Column boundaries: v=0 (between 0 and col 0), v=1..11 (between col v-1 and v), v=12 (between col 11 and 00/000)
+for (let b = 0; b < 2; b++) {
+for (let v = 0; v <= 12; v++) {
+let members = [];
+let x = 0;
+let y = 0;
+if (v === 0) {
+const topRight = cellMap[b + "_0"];
+const botRight = cellMap[(b + 1) + "0"];
+if (!topRight || !botRight) continue;
+x = topRight.offsetLeft - 3;
+y = (topRight.offsetTop + topRight.offsetHeight + botRight.offsetTop) / 2;
+members = ["0", String(GRID[b][0]), String(GRID[b + 1][0])];
+} else if (v === 12) {
+const topLeft = cellMap[b + "11"];
+const botLeft = cellMap[(b + 1) + "11"];
+if (!topLeft || !botLeft) continue;
+x = topLeft.offsetLeft + topLeft.offsetWidth + 3;
+y = (topLeft.offsetTop + topLeft.offsetHeight + botLeft.offsetTop) / 2;
+const zeroLabel = show000 ? (b === 0 ? "00" : "000") : "00";
+members = [String(GRID[b][11]), String(GRID[b + 1][11]), zeroLabel];
+} else {
+const topLeft = cellMap[b + "" + (v - 1)];
+const topRight = cellMap[b + "" + v];
+const botLeft = cellMap[(b + 1) + "" + (v - 1)];
+if (!topLeft || !topRight || !botLeft) continue;
+x = (topLeft.offsetLeft + topLeft.offsetWidth + topRight.offsetLeft) / 2;
+y = (topLeft.offsetTop + topLeft.offsetHeight + botLeft.offsetTop) / 2;
+members = [
+String(GRID[b][v - 1]),
+String(GRID[b][v]),
+String(GRID[b + 1][v - 1]),
+String(GRID[b + 1][v])
+];
+}
+const nodeId = b + "_" + v;
+const node = document.createElement("div");
+node.className = "corner-node" + (activeCornerId === nodeId ? " active-corner" : "");
+node.style.left = x + "px";
+node.style.top = y + "px";
+node.textContent = members.length;
+node.title = "Corner (" + members.join(", ") + ")";
+node.addEventListener("click", (e) => {
+e.stopPropagation();
+if (activeCornerId === nodeId) {
+activeCornerId = null;
+activeCornerMembers = [];
+statusBadge.textContent = "TAP CIRCLES OR CORNERS";
+} else {
+activeCornerId = nodeId;
+activeCornerMembers = members;
+statusBadge.textContent = members.length + "-WAY CORNER: " + members.join(" • ");
+}
+renderBoard();
+});
+feltBoard.appendChild(node);
+}
+}
+}
+function renderBoard() {
+feltBoard.innerHTML = "";
+// 1. Elongated left '0' spanning rows 1..3
+const leftCap = document.createElement("div");
+leftCap.className = "cell zero-left";
+leftCap.appendChild(makeCircle("0", "tall-zero"));
+feltBoard.appendChild(leftCap);
+// 2. 3x12 serpentine number grid
+for (let r = 0; r < 3; r++) {
+for (let c = 0; c < 12; c++) {
+const cell = document.createElement("div");
+cell.className = "cell";
+cell.dataset.r = r;
+cell.dataset.c = c;
+cell.style.gridColumn = String(c + 2);
+cell.style.gridRow = String(r + 1);
+cell.appendChild(makeCircle(GRID[r][c], ""));
+feltBoard.appendChild(cell);
+}
+}
+// 3. Elongated right '00' (or split '00' / '000') spanning rows 1..3
+const rightCap = document.createElement("div");
+rightCap.className = "cell zero-right";
+if (show000) {
+rightCap.appendChild(makeCircle("00", "half-tall-zero"));
+rightCap.appendChild(makeCircle("000", "half-tall-zero"));
+} else {
+rightCap.appendChild(makeCircle("00", "tall-zero"));
+}
+feltBoard.appendChild(rightCap);
+// 4. Overlay interactive 3-way & 4-way corner intersection nodes
+requestAnimationFrame(renderCornerNodes);
+}
+function setFilter(mode) {
+colorFilter = mode;
+filterAllBtn.classList.toggle("active-btn", mode === "all");
+filterRedBtn.classList.toggle("active-btn", mode === "red");
+filterBlackBtn.classList.toggle("active-btn", mode === "black");
+renderBoard();
+}
+filterAllBtn.addEventListener("click", () => setFilter("all"));
+filterRedBtn.addEventListener("click", () => setFilter("red"));
+filterBlackBtn.addEventListener("click", () => setFilter("black"));
+toggleCornersBtn.addEventListener("click", () => {
+showCorners = !showCorners;
+toggleCornersBtn.textContent = showCorners ? "Corner Nodes: ON" : "Corner Nodes: OFF";
+toggleCornersBtn.classList.toggle("active-btn", showCorners);
+renderBoard();
+});
+toggle000Btn.addEventListener("click", () => {
+show000 = !show000;
+toggle000Btn.textContent = show000 ? "000 Split: ON" : "000 Split: OFF";
+toggle000Btn.classList.toggle("active-btn", show000);
+renderBoard();
+});
+clearBtn.addEventListener("click", () => {
+selectedNumbers.clear();
+activeCornerMembers = [];
+activeCornerId = null;
+statusBadge.textContent = "TAP CIRCLES OR CORNERS";
+renderBoard();
+});
+window.addEventListener("resize", renderBoard);
+renderBoard();
+</script>
 </body>
 </html>
