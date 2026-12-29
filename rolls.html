@@ -93,7 +93,7 @@
     canvas#wheelCanvas {
       display: block;
       max-width: 100%;
-      border-radius: 50%;
+      border-radius: 14px;
       cursor: pointer;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
     }
@@ -285,13 +285,14 @@
 
       <div class="table-arena">
         <div class="wheel-column">
-          <canvas id="wheelCanvas" width="310" height="310" title="Tap wheel to launch ball"></canvas>
+          <canvas id="wheelCanvas" width="320" height="320" title="Tap quarter-wheel to launch ball"></canvas>
           <div class="btn-group" style="justify-content:center;">
             <button type="button" class="primary" id="spinBtn">Launch Ball</button>
             <button type="button" id="euBtn">EU (37)</button>
             <button type="button" class="active-btn" id="usBtn">US (38 • 0 &amp; ∞)</button>
           </div>
         </div>
+
 
         <div class="felt-scroll" style="flex:1;">
           <div class="felt-wrapper">
@@ -394,13 +395,13 @@ let colorFilter = "all";
 const selectedNumbers = new Set();
 let activeHotspotMembers = new Array[()];
 let activeHotspotId = null;
-const CX = 180;
-const CY = 180;
-const OUTER_R = 174;
-const TRACK_R = 146;
-const APRON_R = 130;
-const POCKET_OUTER_R = 108;
-const POCKET_INNER_R = 80;
+    const CX = 320;
+    const CY = 0;
+    const OUTER_R = 314;
+    const TRACK_R = 278;
+    const APRON_R = 250;
+    const POCKET_OUTER_R = 212;
+    const POCKET_INNER_R = 152;
 function launchSpin() {
 wheelVel = 0.034 + Math.random() * 0.016;
 ballAngle = Math.random() * Math.PI * 2;
@@ -465,117 +466,138 @@ renderBoard();
 ballAngle = wheelAngle + (settledIndex + 0.5) * slice;
 }
 }
-function drawWheel() {
-requestAnimationFrame(drawWheel);
-stepWheelPhysics();
-ctx.clearRect(0, 0, canvas.width, canvas.height);
-const bowlGrad = ctx.createRadialGradient(CX, CY, APRON_R, CX, CY, OUTER_R);
-bowlGrad.addColorStop(0, "#5c4028");
-bowlGrad.addColorStop(0.55, "#3d2918");
-bowlGrad.addColorStop(0.88, "#6e4e32");
-bowlGrad.addColorStop(1, "#24170d");
-ctx.fillStyle = bowlGrad;
-ctx.beginPath();
-ctx.arc(CX, CY, OUTER_R, 0, Math.PI * 2);
-ctx.fill();
-ctx.strokeStyle = "#1c120a";
-ctx.lineWidth = 8;
-ctx.beginPath();
-ctx.arc(CX, CY, TRACK_R, 0, Math.PI * 2);
-ctx.stroke();
-const apronGrad = ctx.createRadialGradient(CX, CY, POCKET_OUTER_R, CX, CY, APRON_R + 10);
-apronGrad.addColorStop(0, "#4a331f");
-apronGrad.addColorStop(1, "#7d5b3b");
-ctx.fillStyle = apronGrad;
-ctx.beginPath();
-ctx.arc(CX, CY, APRON_R + 10, 0, Math.PI * 2);
-ctx.fill();
-for (let d = 0; d < 8; d++) {
-const ang = (d * Math.PI) / 4;
-const dx = CX + Math.cos(ang) * 119;
-const dy = CY + Math.sin(ang) * 119;
-ctx.save();
-ctx.translate(dx, dy);
-ctx.rotate(ang + (d % 2 === 0 ? 0 : Math.PI / 2));
-ctx.fillStyle = "#d4b475";
-ctx.beginPath();
-ctx.moveTo(0, -6.5);
-ctx.lineTo(4, 0);
-ctx.lineTo(0, 6.5);
-ctx.lineTo(-4, 0);
-ctx.closePath();
-ctx.fill();
-ctx.restore();
-}
-const count = activeNumbers.length;
-const slice = (Math.PI * 2) / count;
-ctx.save();
-ctx.translate(CX, CY);
-ctx.rotate(wheelAngle);
-for (let i = 0; i < count; i++) {
-const a0 = i * slice;
-const a1 = a0 + slice;
-const numStr = activeNumbers[i];
-ctx.fillStyle = (numStr === "0" || numStr === "00") ? "#1f7a3e" : (RED_SET.has(Number(numStr)) ? "#8b1e24" : "#15171a");
-ctx.beginPath();
-ctx.moveTo(0, 0);
-ctx.arc(0, 0, POCKET_OUTER_R, a0, a1);
-ctx.closePath();
-ctx.fill();
-ctx.strokeStyle = "#d4b475";
-ctx.lineWidth = 1.1;
-ctx.beginPath();
-ctx.moveTo(Math.cos(a0) * POCKET_INNER_R, Math.sin(a0) * POCKET_INNER_R);
-ctx.lineTo(Math.cos(a0) * POCKET_OUTER_R, Math.sin(a0) * POCKET_OUTER_R);
-ctx.stroke();
-ctx.save();
-ctx.rotate(a0 + slice * 0.5);
-ctx.fillStyle = "#f6efe6";
-ctx.font = numStr === "00" ? "700 10px monospace" : "700 8.5px monospace";
-ctx.textAlign = "center";
-ctx.textBaseline = "middle";
-ctx.fillText(getDisplayGlyph(numStr), POCKET_OUTER_R - 9.5, 0);
-ctx.restore();
-}
-const coneGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, POCKET_INNER_R);
-coneGrad.addColorStop(0, "#8c6945");
-coneGrad.addColorStop(0.75, "#593f27");
-coneGrad.addColorStop(1, "#d4b475");
-ctx.fillStyle = coneGrad;
-ctx.beginPath();
-ctx.arc(0, 0, POCKET_INNER_R, 0, Math.PI * 2);
-ctx.fill();
-ctx.strokeStyle = "#e6c98a";
-ctx.lineWidth = 3.8;
-for (let h = 0; h < 4; h++) {
-const ha = (h * Math.PI) / 2;
-ctx.beginPath();
-ctx.moveTo(0, 0);
-ctx.lineTo(Math.cos(ha) * 34, Math.sin(ha) * 34);
-ctx.stroke();
-ctx.fillStyle = "#d4b475";
-ctx.beginPath();
-ctx.arc(Math.cos(ha) * 36, Math.sin(ha) * 36, 4.5, 0, Math.PI * 2);
-ctx.fill();
-}
-ctx.fillStyle = "#f0d79e";
-ctx.beginPath();
-ctx.arc(0, 0, 13, 0, Math.PI * 2);
-ctx.fill();
-ctx.restore();
-if (ballActive) {
-const bx = CX + Math.cos(ballAngle) * ballRadius;
-const by = CY + Math.sin(ballAngle) * ballRadius;
-ctx.save();
-ctx.shadowBlur = 4;
-ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
-ctx.fillStyle = "#faf6ee";
-ctx.beginPath();
-ctx.arc(bx, by, 5.4, 0, Math.PI * 2);
-ctx.fill();
-ctx.restore();
-}
-}
+    function drawWheel() {
+      requestAnimationFrame(drawWheel);
+      stepWheelPhysics();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Carved mahogany outer bowl rim (top-right corner origin)
+      const bowlGrad = ctx.createRadialGradient(CX, CY, APRON_R, CX, CY, OUTER_R);
+      bowlGrad.addColorStop(0, "#5c4028");
+      bowlGrad.addColorStop(0.55, "#3d2918");
+      bowlGrad.addColorStop(0.88, "#6e4e32");
+      bowlGrad.addColorStop(1, "#24170d");
+      ctx.fillStyle = bowlGrad;
+      ctx.beginPath();
+      ctx.moveTo(CX, CY);
+      ctx.arc(CX, CY, OUTER_R, Math.PI * 0.5, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+
+      // Recessed ball track groove
+      ctx.strokeStyle = "#1c120a";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.arc(CX, CY, TRACK_R, Math.PI * 0.5, Math.PI);
+      ctx.stroke();
+
+      // 2. Sloped wooden apron
+      const apronGrad = ctx.createRadialGradient(CX, CY, POCKET_OUTER_R, CX, CY, APRON_R + 12);
+      apronGrad.addColorStop(0, "#4a331f");
+      apronGrad.addColorStop(1, "#7d5b3b");
+      ctx.fillStyle = apronGrad;
+      ctx.beginPath();
+      ctx.moveTo(CX, CY);
+      ctx.arc(CX, CY, APRON_R + 12, Math.PI * 0.5, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. Brass diamond ball deflectors in visible 90° arc
+      for (let d = 0; d < 8; d++) {
+        const ang = (d * Math.PI) / 4;
+        const dx = CX + Math.cos(ang) * 232;
+        const dy = CY + Math.sin(ang) * 232;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(ang + (d % 2 === 0 ? 0 : Math.PI / 2));
+        ctx.fillStyle = "#d4b475";
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.lineTo(5.5, 0);
+        ctx.lineTo(0, 9);
+        ctx.lineTo(-5.5, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. Magnified rotating pocket rotor head
+      const count = activeNumbers.length;
+      const slice = (Math.PI * 2) / count;
+      ctx.save();
+      ctx.translate(CX, CY);
+      ctx.rotate(wheelAngle);
+
+      for (let i = 0; i < count; i++) {
+        const a0 = i * slice;
+        const a1 = a0 + slice;
+        const numStr = activeNumbers[i];
+
+        ctx.fillStyle = (numStr === "0" || numStr === "00") ? "#1f7a3e" : (RED_SET.has(Number(numStr)) ? "#8b1e24" : "#15171a");
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, POCKET_OUTER_R, a0, a1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "#d4b475";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a0) * POCKET_INNER_R, Math.sin(a0) * POCKET_INNER_R);
+        ctx.lineTo(Math.cos(a0) * POCKET_OUTER_R, Math.sin(a0) * POCKET_OUTER_R);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(a0 + slice * 0.5);
+        ctx.fillStyle = "#f6efe6";
+        ctx.font = numStr === "00" ? "800 14px monospace" : "800 13px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(getDisplayGlyph(numStr), POCKET_OUTER_R - 18, 0);
+        ctx.restore();
+      }
+
+      // Inner brushed wood cone & central brass turret at top-right corner
+      const coneGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, POCKET_INNER_R);
+      coneGrad.addColorStop(0, "#8c6945");
+      coneGrad.addColorStop(0.75, "#593f27");
+      coneGrad.addColorStop(1, "#d4b475");
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, POCKET_INNER_R, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#e6c98a";
+      ctx.lineWidth = 5;
+      for (let h = 0; h < 4; h++) {
+        const ha = (h * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ha) * 62, Math.sin(ha) * 62);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#f0d79e";
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 5. Magnified ivory ball sweeping through the 90° quadrant
+      if (ballActive) {
+        const bx = CX + Math.cos(ballAngle) * ballRadius;
+        const by = CY + Math.sin(ballAngle) * ballRadius;
+        ctx.save();
+        ctx.shadowBlur = 5;
+        ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+        ctx.fillStyle = "#faf6ee";
+        ctx.beginPath();
+        ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
 function makeCircle(val, extraClass) {
 const circle = document.createElement("div");
 const cClass = getColorClass(val);
