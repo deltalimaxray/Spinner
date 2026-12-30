@@ -1,4 +1,211 @@
-  <script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nokia 6310i Gold • Snake II New Year's 2027</title>
+  <style>
+    :root {
+      --bg-body: #110c0d;
+      --chassis-black: #18171a;
+      --gold-top: #e2c488;
+      --gold-mid: #b89456;
+      --lcd-bg: #8fa382;
+      --lcd-ink: #172114;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-body);
+      font-family: var(--font-sans);
+      display: flex;
+      justify-content: center;
+      padding: 1.25rem 0.75rem;
+    }
+    .nokia-6310i {
+      width: 296px;
+      background: linear-gradient(180deg, #27262b 0%, var(--chassis-black) 100%);
+      border-radius: 56px 56px 32px 32px;
+      padding: 10px 14px 20px;
+      box-shadow: 0 22px 45px rgba(0, 0, 0, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.18);
+      border: 2px solid #3c3a42;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .ir-top-port {
+      width: 68px;
+      height: 7px;
+      background: #3a0d12;
+      border-radius: 6px;
+      border: 1px solid #6b242c;
+      margin-bottom: 8px;
+      transition: background 0.1s, box-shadow 0.1s;
+    }
+    .ir-top-port.tx { background: #ff3b4e; box-shadow: 0 0 14px #ff3b4e; }
+    .gold-crown {
+      width: 100%;
+      background: linear-gradient(180deg, var(--gold-top) 0%, var(--gold-mid) 100%);
+      border-radius: 44px 44px 24px 24px;
+      padding: 12px 14px 14px;
+      box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.45), 0 4px 10px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .earpiece-slots { display: flex; gap: 7px; margin-bottom: 5px; }
+    .earpiece-slots span { width: 4px; height: 14px; background: #231f1a; border-radius: 3px; }
+    .brand-logo { font-weight: 900; font-size: 0.78rem; letter-spacing: 2.5px; color: #1c1a17; margin-bottom: 7px; }
+    .lcd-bezel {
+      width: 100%;
+      background: linear-gradient(180deg, #e5e8ec 0%, #aeb5bd 100%);
+      padding: 7px;
+      border-radius: 14px 14px 22px 22px;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+    }
+    .lcd-screen {
+      width: 100%;
+      background: linear-gradient(180deg, #98ad8a 0%, var(--lcd-bg) 100%);
+      border: 2px solid #495741;
+      border-radius: 8px 8px 14px 14px;
+      padding: 5px 6px;
+      color: var(--lcd-ink);
+      font-family: var(--font-mono);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .lcd-hud, .lcd-bot {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.63rem;
+      font-weight: 800;
+    }
+    .lcd-hud { border-bottom: 1px solid rgba(23, 33, 20, 0.35); padding-bottom: 2px; }
+    .lcd-bot { border-top: 1px solid rgba(23, 33, 20, 0.35); padding-top: 2px; }
+    canvas#snakeCanvas {
+      display: block;
+      background: rgba(23, 33, 20, 0.05);
+      border: 1.5px solid var(--lcd-ink);
+      image-rendering: pixelated;
+    }
+    .navi-cluster {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+      align-items: center;
+    }
+    button {
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    button:active { transform: scale(0.94); }
+    .soft-btn {
+      background: linear-gradient(180deg, #f0d79e 0%, #b59254 100%);
+      color: #1c1a17;
+      height: 26px;
+      border-radius: 10px;
+      font-size: 0.68rem;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+    .rocker-col { display: flex; flex-direction: column; gap: 4px; }
+    .rocker-btn {
+      background: linear-gradient(180deg, #e5e8ec 0%, #9fa6af 100%);
+      color: #18171a;
+      height: 22px;
+      border-radius: 11px;
+      font-size: 0.68rem;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+    .call-row { width: 100%; display: flex; justify-content: space-between; margin-top: 8px; padding: 0 6px; }
+    .call-btn {
+      width: 66px;
+      height: 24px;
+      border-radius: 12px;
+      background: #2b2d33;
+      font-size: 0.7rem;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+    }
+    .call-btn.green { color: #5ce679; border-bottom: 2px solid #5ce679; }
+    .call-btn.red { color: #ff5c6c; border-bottom: 2px solid #ff5c6c; }
+    .oval-pad {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px 9px;
+      margin-top: 11px;
+      padding: 0 6px;
+    }
+    .oval-key {
+      background: linear-gradient(180deg, #3c3e47 0%, #232429 100%);
+      color: #eef1f5;
+      height: 30px;
+      border-radius: 50% / 42%;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 3px 5px rgba(0, 0, 0, 0.65);
+    }
+    .oval-key.dir-highlight { border: 1px solid rgba(226, 196, 136, 0.65); color: #f0d79e; }
+    .oval-key span { font-size: 0.56rem; color: #a9b0ba; font-weight: 700; }
+    .chin-badge {
+      width: 78px;
+      height: 15px;
+      margin-top: 12px;
+      background: linear-gradient(180deg, #d6dce3 0%, #9aa1ab 100%);
+      border-radius: 6px 6px 14px 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="nokia-6310i">
+    <div class="ir-top-port" id="irPort"></div>
+    <div class="gold-crown">
+      <div class="earpiece-slots"><span></span><span></span><span></span></div>
+      <div class="brand-logo">NOKIA</div>
+      <div class="lcd-bezel">
+        <div class="lcd-screen">
+          <div class="lcd-hud">
+            <span id="scoreText">0000</span>
+            <span id="bonusText">HI:0000</span>
+            <span id="speedText">LVL 1</span>
+          </div>
+          <canvas id="snakeCanvas" width="216" height="126"></canvas>
+          <div class="lcd-bot">
+            <span>Pause</span>
+            <span id="countdownText">2027:30h49m</span>
+            <span>New</span>
+          </div>
+        </div>
+      </div>
+      <div class="navi-cluster">
+        <button type="button" class="soft-btn" id="pauseBtn">Pause</button>
+        <div class="rocker-col">
+          <button type="button" class="rocker-btn" onclick="setDir(0, -1)">▲</button>
+          <button type="button" class="rocker-btn" onclick="setDir(0, 1)">▼</button>
+        </div>
+        <button type="button" class="soft-btn" id="resetBtn">New</button>
+      </div>
+    </div>
+    <div class="call-row">
+      <button type="button" class="call-btn green" id="speedBtn">SPD +</button>
+      <button type="button" class="call-btn red" id="wallBtn">WRAP</button>
+    </div>
+    <div class="oval-pad" id="ovalPad"></div>
+    <div class="chin-badge"></div>
+  </div>
+<script>
     const canvas = document.getElementById("snakeCanvas");
     const ctx = canvas.getContext("2d");
     const irPort = document.getElementById("irPort");
