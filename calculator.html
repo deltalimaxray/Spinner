@@ -1,0 +1,492 @@
+l
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1,000-Decimal Roulette Equation Calculator &amp; Live Transition Log</title>
+  <style>
+    :root {
+      --bg-body: #110c0d;
+      --bg-card: #1d1416;
+      --bg-input: #2b1d20;
+      --border-color: #6b4e2e;
+      --gold: #d4b475;
+      --text-main: #f6efe6;
+      --text-muted: #c2b29f;
+      --accent-green: #64c855;
+      --accent-red: #f87171;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      display: flex;
+      justify-content: center;
+      padding: 1.5rem 1rem;
+      line-height: 1.5;
+    }
+
+    .container { width: 100%; max-width: 920px; display: flex; flex-direction: column; gap: 1rem; }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 1.25rem 1.4rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid rgba(212, 180, 117, 0.35);
+    }
+
+    .title-main { font-size: 1.05rem; font-weight: 700; }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+    button {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 0.46rem 0.85rem;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.primary,
+    button.active-btn {
+      background: var(--gold);
+      color: #140e10;
+      border-color: var(--gold);
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .input-box {
+      background: #140e10;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+    }
+
+    .input-label {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    select, input[type="number"], input[type="text"] {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 0.45rem 0.6rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .seq-editor {
+      background: #140e10;
+      border: 1px solid rgba(212, 180, 117, 0.35);
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .seq-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .chip-pool {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .seq-chip {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 0.25rem 0.5rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-input);
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .seq-chip.included {
+      background: var(--gold);
+      color: #140e10;
+      border-color: var(--gold);
+    }
+
+    .seq-chip.redacted {
+      opacity: 0.35;
+      text-decoration: line-through;
+      border-style: dashed;
+    }
+
+    .equation-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .eq-block {
+      background: #140e10;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+
+    .eq-formula {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--gold);
+      margin-bottom: 0.45rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .decimal-stream {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      color: var(--accent-green);
+      background: #0d090a;
+      border: 1px solid rgba(212, 180, 117, 0.22);
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+      word-break: break-all;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .decimal-stream.neg { color: var(--accent-red); }
+
+    .log-panel {
+      background: #140e10;
+      border: 1px solid rgba(212, 180, 117, 0.35);
+      border-radius: 10px;
+      padding: 0.85rem;
+    }
+
+    .log-list {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      max-height: 170px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+
+    .log-entry {
+      padding: 0.3rem 0.5rem;
+      background: #0d090a;
+      border-left: 3px solid var(--gold);
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header-row">
+        <div class="title-main">1,000-Decimal Roulette Equation Calculator (n = 37, 38, 39)</div>
+        <div class="btn-group">
+          <button type="button" class="active-btn" id="btn37">n = 37 (0)</button>
+          <button type="button" id="btn38">n = 38 (0, ∞)</button>
+          <button type="button" id="btn39">n = 39 (0, ∞, ∴)</button>
+        </div>
+      </div>
+
+      <div class="control-grid">
+        <div class="input-box">
+          <label class="input-label" for="presetSelect">Preset Selection Size (p)</label>
+          <select id="presetSelect">
+            <option value="1" selected>p = 1 (Single Circle)</option>
+            <option value="2">p = 2 (2-Way Split)</option>
+            <option value="3">p = 3 (3-Way Corner / Street)</option>
+            <option value="4">p = 4 (4-Way Square Corner)</option>
+            <option value="5">p = 5 (5-Number Top Line)</option>
+            <option value="6">p = 6 (6-Number Double Street)</option>
+            <option value="12">p = 12 (12-Circle Row / Dozen)</option>
+            <option value="18">p = 18 (18-Circle Half Group)</option>
+          </select>
+        </div>
+
+        <div class="input-box">
+          <label class="input-label" for="customPInput">Manual Selected Circles (p)</label>
+          <input type="number" id="customPInput" value="1" min="1" max="39" />
+        </div>
+
+        <div class="input-box">
+          <label class="input-label" for="unitsInput">Allocation Magnitude (r)</label>
+          <input type="number" id="unitsInput" value="1" min="1" max="1000000" />
+        </div>
+
+        <div class="input-box">
+          <label class="input-label" for="precisionInput">Decimal Precision (Digits)</label>
+          <input type="number" id="precisionInput" value="1000" min="10" max="2000" />
+        </div>
+      </div>
+
+      <div class="seq-editor">
+        <div class="seq-header">
+          <span style="font-size:0.78rem; color:var(--text-muted);">
+            Live Sequence Editor — <strong style="color:var(--gold);">Click</strong> to toggle selection (p) • <strong style="color:var(--accent-red);">Double-Click</strong> to omit/redact pocket from (n)
+          </span>
+          <div class="btn-group">
+            <button type="button" id="restoreSeqBtn">Restore Full Sequence</button>
+          </div>
+        </div>
+        <div class="chip-pool" id="seqPool"></div>
+      </div>
+
+      <div class="equation-panel">
+        <div class="eq-block">
+          <div class="eq-formula">
+            <span>EQ 1 • Hit Probability: P(win) = p / n</span>
+            <span id="eq1Frac">1 / 37</span>
+          </div>
+          <div class="decimal-stream" id="eq1Out"></div>
+        </div>
+
+        <div class="eq-block">
+          <div class="eq-formula">
+            <span>EQ 2 • Expected Value (Standard 36/p Ratio): E[ξ] = r × ((36 − n) / n)</span>
+            <span id="eq2Frac">1 × (-1 / 37)</span>
+          </div>
+          <div class="decimal-stream neg" id="eq2Out"></div>
+        </div>
+
+        <div class="eq-block">
+          <div class="eq-formula">
+            <span>EQ 3 • Average Return Factor: R = 36 / n</span>
+            <span id="eq3Frac">36 / 37</span>
+          </div>
+          <div class="decimal-stream" id="eq3Out"></div>
+        </div>
+
+        <div class="eq-block">
+          <div class="eq-formula">
+            <span>EQ 4 • Odds Against Selection: O = (n − p) / p</span>
+            <span id="eq4Frac">36 / 1</span>
+          </div>
+          <div class="decimal-stream" id="eq4Out"></div>
+        </div>
+      </div>
+
+      <div class="log-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:0.8rem; font-weight:700; color:var(--gold);">Live Transition &amp; Redaction Timestamp Log</span>
+          <button type="button" id="resetLogBtn" style="padding:0.25rem 0.6rem; font-size:0.72rem;">Reset Log</button>
+        </div>
+        <div class="log-list" id="logList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const btn37 = document.getElementById("btn37");
+    const btn38 = document.getElementById("btn38");
+    const btn39 = document.getElementById("btn39");
+    const presetSelect = document.getElementById("presetSelect");
+    const customPInput = document.getElementById("customPInput");
+const unitsInput = document.getElementById("unitsInput");
+const precisionInput = document.getElementById("precisionInput");
+const seqPool = document.getElementById("seqPool");
+const restoreSeqBtn = document.getElementById("restoreSeqBtn");
+const eq1Frac = document.getElementById("eq1Frac");
+const eq1Out = document.getElementById("eq1Out");
+const eq2Frac = document.getElementById("eq2Frac");
+const eq2Out = document.getElementById("eq2Out");
+const eq3Frac = document.getElementById("eq3Frac");
+const eq3Out = document.getElementById("eq3Out");
+const eq4Frac = document.getElementById("eq4Frac");
+const eq4Out = document.getElementById("eq4Out");
+const logList = document.getElementById("logList");
+const resetLogBtn = document.getElementById("resetLogBtn");
+const SEQ_37 = ["0", "32", "15", "19", "4", "21", "2", "25", "17", "34", "6", "27", "13", "36", "11", "30", "8", "23", "10", "5", "24", "16", "33", "1", "20", "14", "31", "9", "22", "18", "29", "7", "28", "12", "35", "3", "26"];
+const SEQ_38 = ["0", "28", "9", "26", "30", "11", "7", "20", "32", "17", "5", "22", "34", "15", "3", "24", "36", "13", "1", "∞", "27", "10", "25", "29", "12", "8", "19", "31", "18", "6", "21", "33", "16", "4", "23", "35", "14", "2"];
+const SEQ_39 = ["0", "28", "9", "26", "30", "11", "7", "20", "32", "17", "5", "22", "34", "∞", "15", "3", "24", "36", "13", "1", "10", "25", "29", "12", "8", "27", "∴", "31", "18", "6", "21", "33", "16", "4", "23", "35", "14", "2", "19"];
+let baseMode = 37;
+let activeSequence = [...SEQ_37];
+let includedSet = new Set(["0"]);
+let redactedSet = new Set();
+function formatExactDecimal(num, den, digits) {
+if (den === 0n) return "Undefined (Division by 0)";
+const isNeg = (num < 0n) !== (den < 0n);
+let a = num < 0n ? -num : num;
+let b = den < 0n ? -den : den;
+const intPart = a / b;
+let rem = a % b;
+let frac = "";
+for (let i = 0; i < digits; i++) {
+rem *= 10n;
+const q = rem / b;
+frac += q.toString();
+rem = rem % b;
+}
+return (isNeg && (intPart > 0n || frac !== "0".repeat(digits)) ? "-" : "") + intPart.toString() + "." + frac;
+}
+function logTransition(msg) {
+const now = new Date();
+const ts = now.toTimeString().split(" ")[0] + "." + String(now.getMilliseconds()).padStart(3, "0");
+const entry = document.createElement("div");
+entry.className = "log-entry";
+entry.textContent = "[" + ts + "] " + msg;
+logList.prepend(entry);
+}
+function renderPool() {
+seqPool.innerHTML = "";
+activeSequence.forEach((tok) => {
+const chip = document.createElement("span");
+chip.className = "seq-chip";
+if (redactedSet.has(tok)) chip.classList.add("redacted");
+else if (includedSet.has(tok)) chip.classList.add("included");
+chip.textContent = tok;
+chip.addEventListener("click", () => {
+if (redactedSet.has(tok)) return;
+if (includedSet.has(tok)) {
+if (includedSet.size > 1) includedSet.delete(tok);
+} else {
+includedSet.add(tok);
+}
+customPInput.value = String(includedSet.size);
+logTransition("Selection toggled [" + tok + "] -> p=" + includedSet.size + ", n=" + (activeSequence.length - redactedSet.size));
+renderPool();
+computeEquations();
+});
+chip.addEventListener("dblclick", (e) => {
+e.preventDefault();
+if (redactedSet.has(tok)) {
+redactedSet.delete(tok);
+logTransition("Restored pocket [" + tok + "] -> n=" + (activeSequence.length - redactedSet.size));
+} else {
+if (activeSequence.length - redactedSet.size <= 2) return;
+redactedSet.add(tok);
+includedSet.delete(tok);
+if (includedSet.size === 0) {
+const firstAvail = activeSequence.find((x) => !redactedSet.has(x));
+if (firstAvail) includedSet.add(firstAvail);
+}
+customPInput.value = String(includedSet.size);
+logTransition("Omitted/Redacted pocket [" + tok + "] -> n=" + (activeSequence.length - redactedSet.size));
+}
+renderPool();
+computeEquations();
+});
+seqPool.appendChild(chip);
+});
+}
+function computeEquations() {
+const nVal = BigInt(Math.max(1, activeSequence.length - redactedSet.size));
+let pRaw = parseInt(customPInput.value, 10) || 1;
+if (pRaw < 1) pRaw = 1;
+if (BigInt(pRaw) > nVal) pRaw = Number(nVal);
+const pVal = BigInt(pRaw);
+const rVal = BigInt(Math.max(1, parseInt(unitsInput.value, 10) || 1));
+const digits = Math.min(2000, Math.max(10, parseInt(precisionInput.value, 10) || 1000));
+eq1Frac.textContent = pVal + " / " + nVal;
+eq1Out.textContent = formatExactDecimal(pVal, nVal, digits);
+const evNum = rVal * (36n - nVal);
+eq2Frac.textContent = rVal + " × (" + (36n - nVal) + " / " + nVal + ")";
+eq2Out.textContent = formatExactDecimal(evNum, nVal, digits);
+eq3Frac.textContent = "36 / " + nVal;
+eq3Out.textContent = formatExactDecimal(36n, nVal, digits);
+const againstNum = nVal - pVal;
+eq4Frac.textContent = againstNum + " / " + pVal;
+eq4Out.textContent = formatExactDecimal(againstNum, pVal, digits);
+}
+function switchBase(mode) {
+baseMode = mode;
+activeSequence = mode === 37 ? [...SEQ_37] : (mode === 38 ? [...SEQ_38] : [...SEQ_39]);
+redactedSet.clear();
+btn37.classList.toggle("active-btn", mode === 37);
+btn38.classList.toggle("active-btn", mode === 38);
+btn39.classList.toggle("active-btn", mode === 39);
+logTransition("Switched base sequence to n=" + mode);
+renderPool();
+computeEquations();
+}
+btn37.addEventListener("click", () => switchBase(37));
+btn38.addEventListener("click", () => switchBase(38));
+btn39.addEventListener("click", () => switchBase(39));
+presetSelect.addEventListener("change", () => {
+const targetP = parseInt(presetSelect.value, 10);
+includedSet.clear();
+const avail = activeSequence.filter((x) => !redactedSet.has(x));
+avail.slice(0, targetP).forEach((x) => includedSet.add(x));
+customPInput.value = String(includedSet.size);
+logTransition("Preset applied -> p=" + includedSet.size);
+renderPool();
+computeEquations();
+});
+customPInput.addEventListener("input", () => {
+const targetP = Math.max(1, parseInt(customPInput.value, 10) || 1);
+includedSet.clear();
+const avail = activeSequence.filter((x) => !redactedSet.has(x));
+avail.slice(0, targetP).forEach((x) => includedSet.add(x));
+logTransition("Manual selection count changed -> p=" + includedSet.size);
+renderPool();
+computeEquations();
+});
+unitsInput.addEventListener("input", () => {
+logTransition("Allocation magnitude changed -> r=" + unitsInput.value);
+computeEquations();
+});
+precisionInput.addEventListener("input", () => {
+logTransition("Decimal precision updated -> " + precisionInput.value + " digits");
+computeEquations();
+});
+restoreSeqBtn.addEventListener("click", () => {
+redactedSet.clear();
+logTransition("Restored all omitted/redacted pockets -> n=" + activeSequence.length);
+renderPool();
+computeEquations();
+});
+resetLogBtn.addEventListener("click", () => {
+logList.innerHTML = "";
+});
+logTransition("Initialized exact BigInt engine (n=37, p=1, 1,000 decimals)");
+renderPool();
+computeEquations();
+</script>
+</body>
+</html>
