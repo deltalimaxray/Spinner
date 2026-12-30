@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Split &amp; Corner Probability Calculator (EU 37 &amp; US 38)</title>
+  <style>
+    :root {
+      --bg-body: #110c0d;
+      --bg-card: #1d1416;
+      --bg-input: #2b1d20;
+      --border-color: #6b4e2e;
+      --gold: #d4b475;
+      --text-main: #f6efe6;
+      --text-muted: #c2b29f;
+      --accent-green: #64c855;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      display: flex;
+      justify-content: center;
+      padding: 1.5rem 1rem;
+      line-height: 1.5;
+    }
+
+    .container { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 1rem; }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid rgba(212, 180, 117, 0.35);
+    }
+
+    .title-main { font-size: 1.05rem; font-weight: 700; }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+    button {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 0.45rem 0.85rem;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.active-btn {
+      background: var(--gold);
+      color: #140e10;
+      border-color: var(--gold);
+    }
+
+    .grid-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .input-box {
+      background: #140e10;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+    }
+
+    .input-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+      display: block;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 0.45rem 0.6rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .metric-card {
+      background: #140e10;
+      border: 1px solid rgba(212, 180, 117, 0.35);
+      border-radius: 10px;
+      padding: 0.8rem;
+    }
+
+    .metric-title {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--gold);
+      margin-top: 0.2rem;
+    }
+
+    .metric-value.green { color: var(--accent-green); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin-top: 0.5rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.65rem;
+      border-bottom: 1px solid rgba(212, 180, 117, 0.22);
+      font-family: var(--font-mono);
+    }
+
+    th { color: var(--gold); font-size: 0.75rem; }
+    tr.selected-row { background: rgba(212, 180, 117, 0.14); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header-row">
+        <div class="title-main">Split &amp; Corner Probability Calculator • Serpentine Layout</div>
+        <div class="btn-group">
+          <button type="button" id="euModeBtn">EU (37 Pockets)</button>
+          <button type="button" class="active-btn" id="usModeBtn">US (38 • 0 &amp; ∞)</button>
+        </div>
+      </div>
+
+      <div class="grid-controls">
+        <div class="input-box">
+          <label class="input-label" for="nodeSelect">Selection Node Type</label>
+          <select id="nodeSelect">
+            <option value="1">1 — Single Circle (e.g., 0, ∞, 17)</option>
+            <option value="2" selected>2 — Split Node (e.g., 3 &amp; 2, 0 &amp; 5)</option>
+            <option value="3">3 — Zero Corner Node (e.g., 0, 5 &amp; 4)</option>
+            <option value="4">4 — Square Corner Node (4 Joined Circles)</option>
+            <option value="12">12 — Full Row / Dozen Group</option>
+            <option value="18">18 — Half-Board Group (Red / Black)</option>
+          </select>
+        </div>
+
+        <div class="input-box">
+          <label class="input-label" for="unitsInput">Allocation Units</label>
+          <input type="number" id="unitsInput" value="10" min="1" max="10000" />
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-title">Hit Probability</div>
+          <div class="metric-value green" id="probPct">5.26%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-title">True Mathematical Odds</div>
+          <div class="metric-value" id="trueOdds">18.00 : 1</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-title">Standard Table Ratio</div>
+          <div class="metric-value" id="tableRatio">17 : 1</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-title">Projected Return</div>
+          <div class="metric-value green" id="returnVal">180 Units</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Node / Group</th>
+            <th>Circles Covered</th>
+            <th>Ratio</th>
+            <th>Probability</th>
+            <th>Variance Margin</th>
+          </tr>
+        </thead>
+        <tbody id="refTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const euModeBtn = document.getElementById("euModeBtn");
+    const usModeBtn = document.getElementById("usModeBtn");
+    const nodeSelect = document.getElementById("nodeSelect");
+    const unitsInput = document.getElementById("unitsInput");
+
+    const probPct = document.getElementById("probPct");
+    const trueOdds = document.getElementById("trueOdds");
+    const tableRatio = document.getElementById("tableRatio");
+    const returnVal = document.getElementById("returnVal");
+    const refTableBody = document.getElementById("refTableBody");
+
+    let totalPockets = 38;
+
+    const NODE_TYPES = new Array(
+      { k: 1,  name: "Single Circle", ratio: 35 },
+      { k: 2,  name: "2-Way Split",   ratio: 17 },
+      { k: 3,  name: "3-Way Corner",  ratio: 11 },
+      { k: 4,  name: "4-Way Corner",  ratio: 8 },
+      { k: 12, name: "12-Circle Row", ratio: 2 },
+      { k: 18, name: "18-Circle Set", ratio: 1 }
+    );
+
+    function recalculate() {
+      const k = parseInt(nodeSelect.value, 10);
+      const units = Math.max(1, parseFloat(unitsInput.value) || 1);
+      const entry = NODE_TYPES.find((item) => item.k === k) || NODE_TYPES[1];
+
+      const p = k / totalPockets;
+      const against = (totalPockets - k) / k;
+      const totalReturn = units * (entry.ratio + 1);
+
+      probPct.textContent = (p * 100).toFixed(2) + "%";
+      trueOdds.textContent = against.toFixed(2) + " : 1";
+      tableRatio.textContent = entry.ratio + " : 1";
+      returnVal.textContent = totalReturn.toLocaleString() + " Units";
+
+      refTableBody.innerHTML = "";
+      NODE_TYPES.forEach((row) => {
+        const rowProb = (row.k / totalPockets) * 100;
+        const ev = ((row.k / totalPockets) * (row.ratio + 1) - 1) * 100;
+        const tr = document.createElement("tr");
+        if (row.k === k) tr.className = "selected-row";
+        tr.innerHTML =
+          "<td>" + row.name + "</td>" +
+          "<td>" + row.k + " / " + totalPockets + "</td>" +
+          "<td>" + row.ratio + " : 1</td>" +
+          "<td>" + rowProb.toFixed(2) + "%</td>" +
+          "<td>" + ev.toFixed(2) + "%</td>";
+        refTableBody.appendChild(tr);
+      });
+    }
+
+    euModeBtn.addEventListener("click", () => {
+      totalPockets = 37;
+      euModeBtn.classList.add("active-btn");
+      usModeBtn.classList.remove("active-btn");
+      recalculate();
+    });
+
+    usModeBtn.addEventListener("click", () => {
+      totalPockets = 38;
+      usModeBtn.classList.add("active-btn");
+      euModeBtn.classList.remove("active-btn");
+      recalculate();
+    });
+
+    nodeSelect.addEventListener("change", recalculate);
+    unitsInput.addEventListener("input", recalculate);
+
+    recalculate();
+  </script>
+</body>
+</html>
