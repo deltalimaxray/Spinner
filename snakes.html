@@ -1,210 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nokia 6310i Gold • Snake II New Year's 2027</title>
-  <style>
-    :root {
-      --bg-body: #110c0d;
-      --chassis-black: #18171a;
-      --gold-top: #e2c488;
-      --gold-mid: #b89456;
-      --lcd-bg: #8fa382;
-      --lcd-ink: #172114;
-      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg-body);
-      font-family: var(--font-sans);
-      display: flex;
-      justify-content: center;
-      padding: 1.25rem 0.75rem;
-    }
-    .nokia-6310i {
-      width: 296px;
-      background: linear-gradient(180deg, #27262b 0%, var(--chassis-black) 100%);
-      border-radius: 56px 56px 32px 32px;
-      padding: 10px 14px 20px;
-      box-shadow: 0 22px 45px rgba(0, 0, 0, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.18);
-      border: 2px solid #3c3a42;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .ir-top-port {
-      width: 68px;
-      height: 7px;
-      background: #3a0d12;
-      border-radius: 6px;
-      border: 1px solid #6b242c;
-      margin-bottom: 8px;
-      transition: background 0.1s, box-shadow 0.1s;
-    }
-    .ir-top-port.tx { background: #ff3b4e; box-shadow: 0 0 14px #ff3b4e; }
-    .gold-crown {
-      width: 100%;
-      background: linear-gradient(180deg, var(--gold-top) 0%, var(--gold-mid) 100%);
-      border-radius: 44px 44px 24px 24px;
-      padding: 12px 14px 14px;
-      box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.45), 0 4px 10px rgba(0, 0, 0, 0.5);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .earpiece-slots { display: flex; gap: 7px; margin-bottom: 5px; }
-    .earpiece-slots span { width: 4px; height: 14px; background: #231f1a; border-radius: 3px; }
-    .brand-logo { font-weight: 900; font-size: 0.78rem; letter-spacing: 2.5px; color: #1c1a17; margin-bottom: 7px; }
-    .lcd-bezel {
-      width: 100%;
-      background: linear-gradient(180deg, #e5e8ec 0%, #aeb5bd 100%);
-      padding: 7px;
-      border-radius: 14px 14px 22px 22px;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
-    }
-    .lcd-screen {
-      width: 100%;
-      background: linear-gradient(180deg, #98ad8a 0%, var(--lcd-bg) 100%);
-      border: 2px solid #495741;
-      border-radius: 8px 8px 14px 14px;
-      padding: 5px 6px;
-      color: var(--lcd-ink);
-      font-family: var(--font-mono);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-    .lcd-hud, .lcd-bot {
-      width: 100%;
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.63rem;
-      font-weight: 800;
-    }
-    .lcd-hud { border-bottom: 1px solid rgba(23, 33, 20, 0.35); padding-bottom: 2px; }
-    .lcd-bot { border-top: 1px solid rgba(23, 33, 20, 0.35); padding-top: 2px; }
-    canvas#snakeCanvas {
-      display: block;
-      background: rgba(23, 33, 20, 0.05);
-      border: 1.5px solid var(--lcd-ink);
-      image-rendering: pixelated;
-    }
-    .navi-cluster {
-      width: 100%;
-      display: grid;
-      grid-template-columns: 1fr 1.15fr 1fr;
-      gap: 6px;
-      margin-top: 10px;
-      align-items: center;
-    }
-    button {
-      border: none;
-      cursor: pointer;
-      font-family: var(--font-mono);
-      font-weight: 800;
-      user-select: none;
-      touch-action: manipulation;
-    }
-    button:active { transform: scale(0.94); }
-    .soft-btn {
-      background: linear-gradient(180deg, #f0d79e 0%, #b59254 100%);
-      color: #1c1a17;
-      height: 26px;
-      border-radius: 10px;
-      font-size: 0.68rem;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
-    }
-    .rocker-col { display: flex; flex-direction: column; gap: 4px; }
-    .rocker-btn {
-      background: linear-gradient(180deg, #e5e8ec 0%, #9fa6af 100%);
-      color: #18171a;
-      height: 22px;
-      border-radius: 11px;
-      font-size: 0.68rem;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
-    }
-    .call-row { width: 100%; display: flex; justify-content: space-between; margin-top: 8px; padding: 0 6px; }
-    .call-btn {
-      width: 66px;
-      height: 24px;
-      border-radius: 12px;
-      background: #2b2d33;
-      font-size: 0.7rem;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
-    }
-    .call-btn.green { color: #5ce679; border-bottom: 2px solid #5ce679; }
-    .call-btn.red { color: #ff5c6c; border-bottom: 2px solid #ff5c6c; }
-    .oval-pad {
-      width: 100%;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 7px 9px;
-      margin-top: 11px;
-      padding: 0 6px;
-    }
-    .oval-key {
-      background: linear-gradient(180deg, #3c3e47 0%, #232429 100%);
-      color: #eef1f5;
-      height: 30px;
-      border-radius: 50% / 42%;
-      font-size: 0.8rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      box-shadow: 0 3px 5px rgba(0, 0, 0, 0.65);
-    }
-    .oval-key.dir-highlight { border: 1px solid rgba(226, 196, 136, 0.65); color: #f0d79e; }
-    .oval-key span { font-size: 0.56rem; color: #a9b0ba; font-weight: 700; }
-    .chin-badge {
-      width: 78px;
-      height: 15px;
-      margin-top: 12px;
-      background: linear-gradient(180deg, #d6dce3 0%, #9aa1ab 100%);
-      border-radius: 6px 6px 14px 14px;
-    }
-  </style>
-</head>
-<body>
-  <div class="nokia-6310i">
-    <div class="ir-top-port" id="irPort"></div>
-    <div class="gold-crown">
-      <div class="earpiece-slots"><span></span><span></span><span></span></div>
-      <div class="brand-logo">NOKIA</div>
-      <div class="lcd-bezel">
-        <div class="lcd-screen">
-          <div class="lcd-hud">
-            <span id="scoreText">0000</span>
-            <span id="bonusText">HI:0000</span>
-            <span id="speedText">LVL 1</span>
-          </div>
-          <canvas id="snakeCanvas" width="216" height="126"></canvas>
-          <div class="lcd-bot">
-            <span>Pause</span>
-            <span id="countdownText">2027:30h49m</span>
-            <span>New</span>
-          </div>
-        </div>
-      </div>
-      <div class="navi-cluster">
-        <button type="button" class="soft-btn" id="pauseBtn">Pause</button>
-        <div class="rocker-col">
-          <button type="button" class="rocker-btn" onclick="setDir(0, -1)">▲</button>
-          <button type="button" class="rocker-btn" onclick="setDir(0, 1)">▼</button>
-        </div>
-        <button type="button" class="soft-btn" id="resetBtn">New</button>
-      </div>
-    </div>
-    <div class="call-row">
-      <button type="button" class="call-btn green" id="speedBtn">SPD +</button>
-      <button type="button" class="call-btn red" id="wallBtn">WRAP</button>
-    </div>
-    <div class="oval-pad" id="ovalPad"></div>
-    <div class="chin-badge"></div>
-  </div>
   <script>
     const canvas = document.getElementById("snakeCanvas");
     const ctx = canvas.getContext("2d");
@@ -223,7 +16,10 @@
     let audioCtx = null;
 
     function beep(freq, dur, type) {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
       if (audioCtx.state === "suspended") audioCtx.resume();
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
@@ -239,14 +35,28 @@
     }
 
     function playCelebrateChime() {
-      const notes =;
-      notes.forEach((f, i) => setTimeout(() => beep(f, 0.09, "square"), i * 105));
+      const notes = new Array(659, 659, 659, 523, 659, 784, 392);
+      for (let i = 0; i < notes.length; i++) {
+        setTimeout(() => beep(notes[i], 0.09, "square"), i * 105);
+      }
     }
 
-    let snake = [], dir = { x: 1, y: 0 }, nextDir = { x: 1, y: 0 };
-    let food = { x: 15, y: 7 }, bonus = null, bonusTimer = 0;
-    let score = 0, hiScore = 0, newRecord = false, fireworks = [];
-    let level = 1, wrapWalls = true, paused = false, gameOver = false, eatsCount = 0, loopHandle = null;
+    let snake = new Array();
+    let dir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+    let food = { x: 15, y: 7 };
+    let bonus = null;
+    let bonusTimer = 0;
+    let score = 0;
+    let hiScore = 0;
+    let newRecord = false;
+    let fireworks = new Array();
+    let level = 1;
+    let wrapWalls = true;
+    let paused = false;
+    let gameOver = false;
+    let eatsCount = 0;
+    let loopHandle = null;
 
     function getNY2027Countdown() {
       const diff = new Date("2027-01-01T00:00:00").getTime() - Date.now();
@@ -258,12 +68,20 @@
     }
 
     function launchLCDFireworks() {
-      fireworks = [];
+      fireworks = new Array();
       for (let b = 0; b < 6; b++) {
-        const cx = 32 + Math.random() * 152, cy = 20 + Math.random() * 72;
+        const cx = 32 + Math.random() * 152;
+        const cy = 20 + Math.random() * 72;
         for (let p = 0; p < 12; p++) {
-          const ang = (p * Math.PI * 2) / 12, spd = 1.1 + Math.random() * 1.5;
-          fireworks.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 28 });
+          const ang = (p * Math.PI * 2) / 12;
+          const spd = 1.1 + Math.random() * 1.5;
+          fireworks.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 28
+          });
         }
       }
     }
@@ -274,180 +92,255 @@
     }
 
     function spawnFood() {
-while (true) {
-const fx = Math.floor(Math.random() * COLS), fy = Math.floor(Math.random() * ROWS);
-if (!snake.some((s) => s.x === fx && s.y === fy)) { food = { x: fx, y: fy }; break; }
-}
-}
-function spawnBonus() {
-while (true) {
-const bx = Math.floor(Math.random() * COLS), by = Math.floor(Math.random() * ROWS);
-if (!snake.some((s) => s.x === bx && s.y === by) && (bx !== food.x || by !== food.y)) {
-bonus = { x: bx, y: by };
-bonusTimer = 28;
-break;
-}
-}
-}
-function initGame() {
-snake = [{ x: 8, y: 7 }, { x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }];
-dir = { x: 1, y: 0 };
-nextDir = { x: 1, y: 0 };
-score = 0; eatsCount = 0; bonus = null; bonusTimer = 0;
-newRecord = false; fireworks = []; paused = false; gameOver = false;
-pauseBtn.textContent = "Pause";
-spawnFood();
-updateHUD();
-restartTimer();
-draw();
-}
-function updateHUD() {
-scoreText.textContent = String(score).padStart(4, "0");
-speedText.textContent = "LVL " + level;
-bonusText.textContent = bonus ? ("★ " + bonusTimer) : ("HI:" + String(hiScore).padStart(4, "0"));
-countdownText.textContent = getNY2027Countdown();
-}
-function setDir(nx, ny) {
-pulseIR();
-if (gameOver) { initGame(); return; }
-if (nx === -dir.x && ny === -dir.y) return;
-nextDir = { x: nx, y: ny };
-}
-function step() {
-if (paused || gameOver) return;
-dir = nextDir;
-let hx = snake[0].x + dir.x;
-let hy = snake[0].y + dir.y;
-if (wrapWalls) {
-hx = (hx + COLS) % COLS;
-hy = (hy + ROWS) % ROWS;
-} else if (hx < 0 || hx >= COLS || hy < 0 || hy >= ROWS) {
-triggerGameOver();
-return;
-}
-if (snake.some((seg) => seg.x === hx && seg.y === hy)) {
-triggerGameOver();
-return;
-}
-snake.unshift({ x: hx, y: hy });
-let grew = false;
-if (hx === food.x && hy === food.y) {
-score += 10 * level;
-eatsCount += 1;
-grew = true;
-beep(880, 0.06, "square");
-spawnFood();
-if (eatsCount % 5 === 0) spawnBonus();
-} else if (bonus && hx === bonus.x && hy === bonus.y) {
-score += 50 * level;
-grew = true;
-bonus = null;
-beep(1320, 0.12, "square");
-}
-if (!grew) snake.pop();
-if (bonus) { bonusTimer -= 1; if (bonusTimer <= 0) bonus = null; }
-if (score > hiScore) { hiScore = score; if (score > 0) newRecord = true; }
-updateHUD();
-draw();
-}
-function triggerGameOver() {
-gameOver = true;
-if (newRecord) { launchLCDFireworks(); playCelebrateChime(); }
-else beep(220, 0.25, "sawtooth");
-draw();
-}
-function draw() {
-ctx.clearRect(0, 0, canvas.width, canvas.height);
-const fx = food.x * CELL, fy = food.y * CELL;
-ctx.fillStyle = INK;
-ctx.fillRect(fx + 3, fy + 1, 3, 2);
-ctx.fillRect(fx + 1, fy + 3, 2, 3);
-ctx.fillRect(fx + 6, fy + 3, 2, 3);
-ctx.fillRect(fx + 3, fy + 6, 3, 2);
-if (bonus) {
-const bx = bonus.x * CELL, by = bonus.y * CELL;
-ctx.fillRect(bx + 1, by + 1, 7, 7);
-ctx.clearRect(bx + 3, by + 3, 3, 3);
-}
-snake.forEach((seg, i) => {
-const sx = seg.x * CELL, sy = seg.y * CELL;
-ctx.fillRect(sx + 1, sy + 1, CELL - 2, CELL - 2);
-if (i > 0 && i % 2 === 1) ctx.clearRect(sx + 3, sy + 3, 3, 3);
-});
-if (paused || gameOver) {
-ctx.fillStyle = "#8fa382";
-ctx.fillRect(28, 42, 160, 44);
-ctx.strokeStyle = INK;
-ctx.lineWidth = 2;
-ctx.strokeRect(28, 42, 160, 44);
-ctx.fillStyle = INK;
-ctx.font = "800 10px monospace";
-ctx.textAlign = "center";
-if (gameOver && newRecord) {
-ctx.fillText("★ NEW HI • HAPPY 2027! ★", 108, 59);
-ctx.font = "700 9px monospace";
-ctx.fillText("Score: " + score + " (Press 5)", 108, 75);
-} else {
-ctx.fillText(gameOver ? "GAME OVER" : "PAUSED", 108, 59);
-ctx.font = "700 9px monospace";
-ctx.fillText(gameOver ? "Press New or 5" : "Press Pause", 108, 75);
-}
-}
-if (gameOver && newRecord) {
-ctx.fillStyle = INK;
-fireworks.forEach((pt) => {
-if (pt.life > 0) {
-ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
-pt.x += pt.vx; pt.y += pt.vy; pt.life -= 1;
-}
-});
-if (fireworks.some((pt) => pt.life > 0)) requestAnimationFrame(draw);
-}
-}
-function restartTimer() {
-if (loopHandle) clearInterval(loopHandle);
-loopHandle = setInterval(step, Math.max(70, 210 - (level - 1) * 35));
-}
-pauseBtn.addEventListener("click", () => {
-if (gameOver) return;
+      while (true) {
+        const fx = Math.floor(Math.random() * COLS);
+        const fy = Math.floor(Math.random() * ROWS);
+        if (!snake.some((s) => s.x === fx && s.y === fy)) {
+          food = { x: fx, y: fy };
+          break;
+        }
+      }
+    }
+
+    function spawnBonus() {
+      while (true) {
+        const bx = Math.floor(Math.random() * COLS);
+        const by = Math.floor(Math.random() * ROWS);
+        if (!snake.some((s) => s.x === bx && s.y === by) && (bx !== food.x || by !== food.y)) {
+          bonus = { x: bx, y: by };
+          bonusTimer = 28;
+          break;
+        }
+      }
+    }
+
+    function initGame() {
+      snake = new Array(
+        { x: 8, y: 7 },
+        { x: 7, y: 7 },
+        { x: 6, y: 7 },
+        { x: 5, y: 7 }
+      );
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      eatsCount = 0;
+      bonus = null;
+      bonusTimer = 0;
+      newRecord = false;
+      fireworks = new Array();
+      paused = false;
+      gameOver = false;
+      pauseBtn.textContent = "Pause";
+      spawnFood();
+      updateHUD();
+      restartTimer();
+      draw();
+    }
+
+    function updateHUD() {
+      scoreText.textContent = String(score).padStart(4, "0");
+      speedText.textContent = "LVL " + level;
+      bonusText.textContent = bonus ? ("★ " + bonusTimer) : ("HI:" + String(hiScore).padStart(4, "0"));
+      countdownText.textContent = getNY2027Countdown();
+    }
+
+    function setDir(nx, ny) {
+      pulseIR();
+      if (gameOver) {
+        initGame();
+        return;
+      }
+      if (nx === -dir.x && ny === -dir.y) return;
+      nextDir = { x: nx, y: ny };
+    }
+
+    function step() {
+      if (paused || gameOver) return;
+      dir = nextDir;
+      const head = snake.at(0);
+      let hx = head.x + dir.x;
+      let hy = head.y + dir.y;
+
+      if (wrapWalls) {
+        hx = (hx + COLS) % COLS;
+        hy = (hy + ROWS) % ROWS;
+      } else if (hx < 0 || hx >= COLS || hy < 0 || hy >= ROWS) {
+        triggerGameOver();
+        return;
+      }
+
+      if (snake.some((seg) => seg.x === hx && seg.y === hy)) {
+        triggerGameOver();
+        return;
+      }
+
+      snake.unshift({ x: hx, y: hy });
+      let grew = false;
+      if (hx === food.x && hy === food.y) {
+        score += 10 * level;
+        eatsCount += 1;
+        grew = true;
+        beep(880, 0.06, "square");
+        spawnFood();
+        if (eatsCount % 5 === 0) spawnBonus();
+      } else if (bonus && hx === bonus.x && hy === bonus.y) {
+        score += 50 * level;
+        grew = true;
+        bonus = null;
+        beep(1320, 0.12, "square");
+      }
+
+      if (!grew) snake.pop();
+      if (bonus) {
+        bonusTimer -= 1;
+        if (bonusTimer <= 0) bonus = null;
+      }
+      if (score > hiScore) {
+        hiScore = score;
+        if (score > 0) newRecord = true;
+      }
+      updateHUD();
+      draw();
+    }
+
+    function triggerGameOver() {
+      gameOver = true;
+      if (newRecord) {
+        launchLCDFireworks();
+        playCelebrateChime();
+      } else {
+        beep(220, 0.25, "sawtooth");
+      }
+      draw();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const fx = food.x * CELL;
+      const fy = food.y * CELL;
+      ctx.fillStyle = INK;
+      ctx.fillRect(fx + 3, fy + 1, 3, 2);
+      ctx.fillRect(fx + 1, fy + 3, 2, 3);
+      ctx.fillRect(fx + 6, fy + 3, 2, 3);
+      ctx.fillRect(fx + 3, fy + 6, 3, 2);
+
+      if (bonus) {
+        const bx = bonus.x * CELL;
+        const by = bonus.y * CELL;
+        ctx.fillRect(bx + 1, by + 1, 7, 7);
+        ctx.clearRect(bx + 3, by + 3, 3, 3);
+      }
+
+      for (let i = 0; i < snake.length; i++) {
+        const seg = snake.at(i);
+        const sx = seg.x * CELL;
+        const sy = seg.y * CELL;
+        ctx.fillRect(sx + 1, sy + 1, CELL - 2, CELL - 2);
+        if (i > 0 && i % 2 === 1) ctx.clearRect(sx + 3, sy + 3, 3, 3);
+      }
+
+      if (paused || gameOver) {
+        ctx.fillStyle = "#8fa382";
+        ctx.fillRect(28, 42, 160, 44);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(28, 42, 160, 44);
+        ctx.fillStyle = INK;
+        ctx.font = "800 10px monospace";
+        ctx.textAlign = "center";
+        if (gameOver && newRecord) {
+          ctx.fillText("★ NEW HI • HAPPY 2027! ★", 108, 59);
+          ctx.font = "700 9px monospace";
+          ctx.fillText("Score: " + score + " (Press 5)", 108, 75);
+        } else {
+          ctx.fillText(gameOver ? "GAME OVER" : "PAUSED", 108, 59);
+          ctx.font = "700 9px monospace";
+          ctx.fillText(gameOver ? "Press New or 5" : "Press Pause", 108, 75);
+        }
+      }
+
+      if (gameOver && newRecord) {
+        ctx.fillStyle = INK;
+        for (let k = 0; k < fireworks.length; k++) {
+          const pt = fireworks.at(k);
+          if (pt.life > 0) {
+            ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+            pt.life -= 1;
+          }
+        }
+        if (fireworks.some((pt) => pt.life > 0)) requestAnimationFrame(draw);
+      }
+    }
+
+    function restartTimer() {
+      if (loopHandle) clearInterval(loopHandle);
+      loopHandle = setInterval(step, Math.max(70, 210 - (level - 1) * 35));
+    }
+
+    pauseBtn.addEventListener("click", () => {
+      if (gameOver) return;
+      paused = !paused;
+      pauseBtn.textContent = paused ? "Play" : "Pause";
+      draw();
+    });
+
+    resetBtn.addEventListener("click", initGame);
+
+    speedBtn.addEventListener("click", () => {
+      level = level >= 4 ? 1 : level + 1;
+      updateHUD();
+      restartTimer();
+    });
+
+    wallBtn.addEventListener("click", () => {
+      wrapWalls = !wrapWalls;
+      wallBtn.textContent = wrapWalls ? "WRAP" : "BOX";
+      updateHUD();
+    });
+
+    const KEY_ITEMS = new Array(
+      { num: "1", sub: "" },  { num: "2", sub: "▲" },  { num: "3", sub: "" },
+      { num: "4", sub: "◄" }, { num: "5", sub: "OK" }, { num: "6", sub: "►" },
+      { num: "7", sub: "" },  { num: "8", sub: "▼" },  { num: "9", sub: "" },
+      { num: "*", sub: "" },  { num: "0", sub: "" },   { num: "#", sub: "" }
+    );
+
+    ovalPad.innerHTML = "";
+    for (let m = 0; m < KEY_ITEMS.length; m++) {
+      const item = KEY_ITEMS.at(m);
+      const b = document.createElement("button");
+      b.type = "button";
+      const isDir = item.num === "2" || item.num === "4" || item.num === "6" || item.num === "8";
+      b.className = "oval-key" + (isDir ? " dir-highlight" : "");
+      b.innerHTML = item.num + "<span>" + (item.sub || "&nbsp;") + "</span>";
+      b.addEventListener("click", () => {
+        if (item.num === "2") setDir(0, -1);
+        else if (item.num === "8") setDir(0, 1);
+else if (item.num === "4") setDir(-1, 0);
+else if (item.num === "6") setDir(1, 0);
+else if (item.num === "5") {
+if (gameOver) initGame();
+else {
 paused = !paused;
 pauseBtn.textContent = paused ? "Play" : "Pause";
 draw();
-});
-resetBtn.addEventListener("click", initGame);
-speedBtn.addEventListener("click", () => { level = level >= 4 ? 1 : level + 1; updateHUD(); restartTimer(); });
-wallBtn.addEventListener("click", () => { wrapWalls = !wrapWalls; wallBtn.textContent = wrapWalls ? "WRAP" : "BOX"; updateHUD(); });
-const KEYS = [
-["1", ""], ["2", "▲"], ["3", ""],
-["4", "◄"], ["5", "OK"], ["6", "►"],
-["7", ""], ["8", "▼"], ["9", ""],
-["*", ""], ["0", ""], ["#", ""]
-];
-KEYS.forEach(([num, sub]) => {
-const b = document.createElement("button");
-b.type = "button";
-const isDir = ["2", "4", "6", "8"].includes(num);
-b.className = "oval-key" + (isDir ? " dir-highlight" : "");
-b.innerHTML = num + "" + (sub || " ") + "";
-b.addEventListener("click", () => {
-if (num === "2") setDir(0, -1);
-else if (num === "8") setDir(0, 1);
-else if (num === "4") setDir(-1, 0);
-else if (num === "6") setDir(1, 0);
-else if (num === "5") {
-if (gameOver) initGame();
-else { paused = !paused; pauseBtn.textContent = paused ? "Play" : "Pause"; draw(); }
+}
 }
 });
 ovalPad.appendChild(b);
-});
+}
 window.addEventListener("keydown", (e) => {
 if (e.key === "ArrowUp" || e.key === "2" || e.key === "w") setDir(0, -1);
 else if (e.key === "ArrowDown" || e.key === "8" || e.key === "s") setDir(0, 1);
 else if (e.key === "ArrowLeft" || e.key === "4" || e.key === "a") setDir(-1, 0);
 else if (e.key === "ArrowRight" || e.key === "6" || e.key === "d") setDir(1, 0);
 });
-setInterval(() => { countdownText.textContent = getNY2027Countdown(); }, 1000);
+setInterval(() => {
+countdownText.textContent = getNY2027Countdown();
+}, 1000);
 initGame();
 </script>
 </body>
